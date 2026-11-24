@@ -119,19 +119,19 @@ This section is an engineering ethics review, not legal advice.
 
 ### Current checklist
 
-| Check | Status | Notes |
-| --- | --- | --- |
-| Original Rust implementation | Pass | No BUTTM source code is included. |
-| Proprietary binaries or assets | Pass | No BUTTM app bundle, icons, screenshots, or manuals are in the repository. |
-| Protocol interoperability | Pass with conditions | Icecast, Shoutcast, RTMP, MP3, AAC, Opus, Vorbis, FLAC, and WAV are technical standards or generic formats. |
-| Affiliation disclosure | Pass | The README states that BUTTno is independent and not endorsed. |
-| Product name | Needs change | `BUTTno` is visibly derivative of `BUTTM`. Choose a neutral original name before a public launch. |
-| Visual identity | Needs review | The layout references a commercial product. Use an original composition, icon, and brand system. |
-| Third-party design document | Excluded | `DESIGN (12).md` is a user-supplied Copilot Money reference and is ignored by Git. Do not redistribute it without permission. |
-| Credential handling | Needs fix | Passwords and tokens are currently stored in plaintext JSON. |
-| Project license | Missing | No license is currently granted to users. |
-| Dependency notices | Needs work | Generate third-party notices before distributing binaries or source archives. |
-| Feature claims | Pass | Unsupported Pro features are disclosed as not implemented. |
+| Check                          | Status               | Notes                                                                                                                         |
+| ------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Original Rust implementation   | Pass                 | No BUTTM source code is included.                                                                                             |
+| Proprietary binaries or assets | Pass                 | No BUTTM app bundle, icons, screenshots, or manuals are in the repository.                                                    |
+| Protocol interoperability      | Pass with conditions | Icecast, Shoutcast, RTMP, MP3, AAC, Opus, Vorbis, FLAC, and WAV are technical standards or generic formats.                   |
+| Affiliation disclosure         | Pass                 | The README states that BUTTno is independent and not endorsed.                                                                |
+| Product name                   | Needs change         | `BUTTno` is visibly derivative of `BUTTM`. Choose a neutral original name before a public launch.                             |
+| Visual identity                | Needs review         | The layout references a commercial product. Use an original composition, icon, and brand system.                              |
+| Third-party design document    | Excluded             | `DESIGN (12).md` is a user-supplied Copilot Money reference and is ignored by Git. Do not redistribute it without permission. |
+| Credential handling            | Needs fix            | Passwords and tokens are currently stored in plaintext JSON.                                                                  |
+| Project license                | Missing              | No license is currently granted to users.                                                                                     |
+| Dependency notices             | Needs work           | Generate third-party notices before distributing binaries or source archives.                                                 |
+| Feature claims                 | Pass                 | Unsupported Pro features are disclosed as not implemented.                                                                    |
 
 ### Dependency license obligations
 
@@ -144,21 +144,6 @@ Most dependencies use permissive MIT, Apache-2.0, BSD, ISC, Zlib, or Unicode lic
 - `r-efi`: includes LGPL-2.1-or-later on relevant targets.
 
 Use a tool such as `cargo-about` or `cargo-deny` to generate and verify a third-party notice file before release.
-
-### Moral release conditions
-
-Before making the project public:
-
-1. Replace the derivative BUTTno name with an original product name.
-2. Create an original logo and a visual identity that does not trade on BUTTM branding.
-3. Keep third-party reference documents and screenshots out of the repository.
-4. Add an explicit license for the original code.
-5. Add third-party notices and comply with LGPL/MPL/font licenses.
-6. Move streaming passwords and tokens to the macOS Keychain.
-7. Test streaming against infrastructure you own or have permission to use.
-8. State clearly that the project is independent and not a BUTTM product.
-9. Avoid claiming full BUTTM Pro compatibility until the missing features are implemented.
-10. Obtain qualified legal review before a commercial release or if uncertainty remains.
 
 ## Recommended license
 
