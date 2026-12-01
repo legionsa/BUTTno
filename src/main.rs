@@ -16,8 +16,8 @@ fn main() -> eframe::Result<()> {
         .expect("create Tokio runtime");
     let options = NativeOptions {
         viewport: ViewportBuilder::default()
-            .with_inner_size([1280.0, 760.0])
-            .with_min_inner_size([1040.0, 720.0])
+            .with_inner_size([960.0, 640.0])
+            .with_min_inner_size([800.0, 560.0])
             .with_position([80.0, 80.0])
             .with_app_id("buttno"),
         vsync: true,

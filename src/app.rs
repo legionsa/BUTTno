@@ -7,7 +7,7 @@ use crate::model::{
 use crate::widgets::*;
 use crate::{engine, model};
 use chrono::{Datelike, Local, Timelike};
-use egui::{Align2, Color32, Frame, Margin, Rect, RichText, Sense, Stroke, TextEdit, Ui, Vec2};
+use egui::{Align2, Color32, ComboBox, Frame, Margin, Rect, RichText, Sense, Stroke, TextEdit, Ui, Vec2};
 use rodio::{Decoder, MixerDeviceSink, Player, Source};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -1007,7 +1007,7 @@ impl eframe::App for ButtApp {
 impl ButtApp {
     pub(crate) fn draw_toolbar(&mut self, ctx: &egui::Context) {
         egui::containers::TopBottomPanel::top("toolbar")
-            .exact_height(84.0)
+            .exact_height(72.0)
             .frame(
                 Frame::new()
                     .fill(self.palette.toolbar)
@@ -1095,47 +1095,162 @@ impl ButtApp {
             .frame(
                 Frame::new()
                     .fill(self.palette.bg)
-                    .inner_margin(Margin::same(20)),
+                    .inner_margin(Margin::same(12)),
             )
             .show(ctx, |ui| {
+                ui.set_max_width(520.0);
+                // Server selector + connect controls
+                let palette = self.palette;
+                frame(palette.panel, palette.border, 10, 10).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Server").size(12.0).color(palette.muted));
+                        let selected = self
+                            .config
+                            .stations
+                            .iter()
+                            .find(|s| s.id == self.selected_station)
+                            .and_then(|s| self.config.server(s.server_id))
+                            .map(|s| s.name.clone())
+                            .unwrap_or_else(|| "No station".into());
+                        ComboBox::from_id_salt("main-station")
+                            .selected_text(selected)
+                            .width(180.0)
+                            .show_ui(ui, |ui| {
+                                for station in self.config.stations.clone() {
+                                    let name = station.name.clone();
+                                    ui.selectable_value(&mut self.selected_station, station.id, name);
+                                }
+                            });
+                        if ui.add(egui::Button::new(RichText::new("Connect").strong()).fill(palette.accent).min_size(Vec2::new(84.0, 30.0))).clicked() {
+                            if self.selected_station != 0 {
+                                self.connect_station(self.selected_station);
+                            } else {
+                                self.connect_all();
+                            }
+                        }
+                        if ui.add(egui::Button::new("Disconnect").min_size(Vec2::new(92.0, 30.0))).clicked() {
+                            if self.selected_station != 0 {
+                                self.disconnect_station(self.selected_station);
+                            } else {
+                                self.disconnect_all();
+                            }
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+
+                // Stream timer + VU meter row
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
-                        ui.set_width((ui.available_width() - 144.0).max(360.0));
-                        self.draw_streaming(ui);
-                        ui.add_space(12.0);
-                        self.draw_current_song(ui);
-                        ui.add_space(12.0);
-                        self.draw_recording(ui);
+                        ui.set_width(260.0);
+                        frame(palette.panel, palette.border, 10, 10).show(ui, |ui| {
+                            let runtime = self
+                                .station_runtime
+                                .get(&self.selected_station)
+                                .cloned()
+                                .unwrap_or_default();
+                            let elapsed = runtime.connected_at.map(|s| s.elapsed().as_secs_f64()).unwrap_or(0.0);
+                            ui.label(RichText::new("STREAM TIME").size(11.0).color(palette.muted));
+                            ui.label(RichText::new(format_time(elapsed)).size(28.0).strong().color(palette.text));
+                            ui.add_space(4.0);
+                            ui.label(RichText::new(&runtime.message).size(12.0).color(if runtime.state == ConnectionState::Error { palette.danger } else { palette.muted }));
+                        });
+                        ui.add_space(8.0);
+                        // Current song
+                        frame(palette.panel, palette.border, 10, 10).show(ui, |ui| {
+                            ui.label(RichText::new("Now Playing").size(12.0).strong().color(palette.text));
+                            ui.horizontal(|ui| {
+                                let w = (ui.available_width() - 76.0).max(120.0);
+                                let edit = TextEdit::singleline(&mut self.config.current_song)
+                                    .hint_text("Artist - Title")
+                                    .desired_width(w);
+                                let resp = ui.add(edit);
+                                if (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+                                    || ui.add(egui::Button::new("Update").min_size(Vec2::new(68.0, 26.0))).clicked()
+                                {
+                                    self.update_song();
+                                }
+                            });
+                        });
                     });
-                    ui.add_space(16.0);
+                    ui.add_space(8.0);
                     ui.vertical(|ui| {
-                        ui.set_width(128.0);
-                        frame(self.palette.panel, self.palette.border, 16, 14).show(ui, |ui| {
-                            ui.label(
-                                RichText::new("INPUT LEVEL")
-                                    .size(11.0)
-                                    .color(self.palette.muted),
-                            );
-                            ui.label(
-                                RichText::new(format!("{:.1} dB", self.audio.rms_db()))
-                                    .size(18.0)
-                                    .strong()
-                                    .color(self.palette.text),
-                            );
-                            ui.add_space(12.0);
-                            vu_meter(
-                                ui,
-                                self.audio.peak_db(),
-                                self.audio.rms_db(),
-                                (ui.available_height() - 40.0).max(220.0),
-                                self.palette,
-                            );
+                        frame(palette.panel, palette.border, 10, 10).show(ui, |ui| {
+                            ui.label(RichText::new("LEVEL").size(11.0).color(palette.muted));
+                            ui.label(RichText::new(format!("{:.1} dB", self.audio.rms_db())).size(16.0).strong().color(palette.text));
+                            ui.add_space(4.0);
+                            vu_meter(ui, self.audio.peak_db(), self.audio.rms_db(), 150.0, palette);
                         });
                     });
                 });
+                ui.add_space(8.0);
+
+                // Recording
+                frame(palette.panel, palette.border, 10, 10).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new("RECORDING").size(11.0).color(palette.muted));
+                            let elapsed = self.recording_started.map(|s| s.elapsed().as_secs_f64()).unwrap_or(0.0);
+                            ui.label(RichText::new(format_time(elapsed)).size(20.0).strong().color(if self.recording_started.is_some() { palette.success } else { palette.text }));
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if self.recording_started.is_some() {
+                                if ui.add(egui::Button::new(RichText::new("Stop").strong()).fill(palette.danger).min_size(Vec2::new(72.0, 30.0))).clicked() {
+                                    self.stop_recording();
+                                }
+                            } else if ui.add(egui::Button::new(RichText::new("Record").strong()).fill(palette.accent).min_size(Vec2::new(72.0, 30.0))).clicked() {
+                                self.start_recording();
+                            }
+                            if ui.add(egui::Button::new("Folder").min_size(Vec2::new(64.0, 30.0))).clicked() {
+                                self.open_recording_folder();
+                            }
+                        });
+                    });
+                    let target = self.recording_path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| self.config.recording.folder.display().to_string());
+                    ui.add(egui::Label::new(RichText::new(target).size(11.0).color(palette.muted)).truncate());
+                });
+                ui.add_space(8.0);
+
+                // Stations list (compact)
+                frame(palette.panel, palette.border, 10, 10).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("STATIONS").size(11.0).color(palette.muted));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.small_button("+").clicked() {
+                                self.begin_edit();
+                                self.add_station();
+                                self.show_stations = true;
+                            }
+                            if ui.small_button("All").clicked() { self.connect_all(); }
+                        });
+                    });
+                    let stations = self.config.stations.clone();
+                    if stations.is_empty() {
+                        ui.label(RichText::new("No stations. Press + to add.").size(12.0).color(palette.muted));
+                    } else {
+                        for station in &stations {
+                            let runtime = self.station_runtime.get(&station.id).cloned().unwrap_or_default();
+                            ui.horizontal(|ui| {
+                                status_dot(ui, runtime.state == ConnectionState::Connected, palette);
+                                ui.label(RichText::new(&station.name).size(13.0).strong().color(palette.text));
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if runtime.state == ConnectionState::Connected || runtime.state == ConnectionState::Connecting {
+                                        if ui.small_button("Stop").clicked() { self.disconnect_station(station.id); }
+                                    } else if ui.small_button("Go").clicked() {
+                                        self.connect_station(station.id);
+                                    }
+                                    if ui.small_button("Edit").clicked() {
+                                        self.begin_edit();
+                                        self.selected_station = station.id;
+                                        self.show_stations = true;
+                                    }
+                                });
+                            });
+                        }
+                    }
+                });
             });
     }
-
     pub(crate) fn draw_streaming(&mut self, ui: &mut Ui) {
         let palette = self.palette;
         ui.horizontal(|ui| {

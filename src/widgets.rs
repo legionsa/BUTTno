@@ -92,7 +92,7 @@ pub fn toolbar_button(
     selected: bool,
     palette: Palette,
 ) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(100.0, 74.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(84.0, 62.0), Sense::click());
     let fill = if selected {
         palette.accent
     } else if response.hovered() {
@@ -110,12 +110,12 @@ pub fn toolbar_button(
     };
     draw_icon(
         ui.painter(),
-        rect.center_top() + Vec2::new(0.0, 25.0),
+        rect.center_top() + Vec2::new(0.0, 20.0),
         icon,
         color,
     );
     ui.painter().text(
-        rect.center_top() + Vec2::new(0.0, 49.0),
+        rect.center_top() + Vec2::new(0.0, 42.0),
         Align2::CENTER_TOP,
         label,
         FontId::proportional(12.5),
