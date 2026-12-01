@@ -6,37 +6,26 @@ BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not i
 
 ## Status
 
-Version 0.1.0 is a functional prototype, not a complete BUTTM replacement. The main window, managers, audio player, mixer, effects panel, scheduler, persistent configuration, and light/dark themes are implemented. Several advanced Pro features remain UI or configuration placeholders.
+Version 0.1.0 is a functional prototype focused on core radio workflows. The main window, station/server/encoder managers, audio player, mixer, effects, scheduler, recording, persistent configuration, and light/dark themes are implemented.
 
-## Implemented features
+## Implemented
 
-- Multi-station streaming state and timers
-- Icecast and Shoutcast HTTP source connections
-- MP3 encoding through LAME
-- WAV streaming and WAV recording
-- Microphone capture and live level meters
+- Icecast and Shoutcast streaming
+- MP3 streaming and WAV streaming/recording
+- Microphone capture and live level meter
 - Current-song metadata updates
 - Station, server, and encoder managers
-- Dual-deck local audio player
-- Show list, library, and soundboard
-- Mixer faders, mute, monitor, and crossfader controls
-- Built-in effects panel with master gain, compressor, and limiter processing
-- Scheduler for streaming, recording, and show actions
-- Persistent JSON configuration
+- Dual-deck local audio player, show list, library, soundboard
+- Mixer, built-in compressor/limiter/master gain
+- Scheduler and persistent JSON config
 - System, light, and dark themes
 
-## Not implemented yet
+## Not in this build
 
-- AAC, Opus, Vorbis, and FLAC streaming encoders
-- RTMP streaming
-- BUTTno Link transport
-- VST3 plugin hosting
-- MIDI control engine
-- Network control listener
-- Listener-count polling
-- Automatic reconnect and silence/signal automation
-- macOS Keychain credential storage
-- Code signing, notarization, and installer packaging
+- AAC/Opus/Vorbis/FLAC encoders, RTMP, BUTTno Link
+- VST3, MIDI, network control, listener polling
+- Automatic reconnect/signal automation
+- Keychain credential storage, code signing/notarization
 
 The interface labels these limitations instead of claiming full feature parity.
 
@@ -61,6 +50,14 @@ cargo build --release
 cargo run --release
 ```
 
+## Package DMG
+
+```bash
+./scripts/package_dmg.sh
+```
+
+The script builds a release binary, creates `dist/BUTTno.app`, and packages `dist/BUTTno-<version>.dmg`.
+
 Development checks:
 
 ```bash
@@ -71,15 +68,13 @@ cargo test
 
 ## Basic workflow
 
-1. Open **Servers** and add your Icecast or Shoutcast source server.
-2. Open **Encoders** and select or create an encoder.
-3. Open **Stations** and assign a server and encoder to each station.
-4. Return to the main window and select **Connect** or **Connect all**.
-5. Edit **Current song** and select **Update** to send metadata.
-6. Select **Start** in the Recording panel to create a WAV file.
-7. Open **Settings → Misc → Theme** to choose System, Light, or Dark.
+1. Open **Servers** and add your Icecast/Shoutcast source.
+2. Open **Encoders** and choose MP3 or WAV.
+3. Open **Stations**, assign server + encoder, then **Connect**.
+4. Edit **Now Playing** and press **Update** (or Enter).
+5. Use **Record** to write WAV files; **Folder** opens the destination.
 
-The default theme follows macOS. A manual choice overrides the system until changed back.
+Theme: **Settings → Misc → Theme** (System/Light/Dark).
 
 ## Configuration
 

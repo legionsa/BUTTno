@@ -192,8 +192,6 @@ impl ButtApp {
                                                     for server_type in [
                                                         ServerType::Icecast,
                                                         ServerType::Shoutcast,
-                                                        ServerType::Rtmp,
-                                                        ServerType::ButtLink,
                                                     ] {
                                                         ui.selectable_value(
                                                             &mut server.server_type,
@@ -202,6 +200,19 @@ impl ButtApp {
                                                         );
                                                     }
                                                 });
+                                            ui.end_row();
+                                            if matches!(
+                                                server.server_type,
+                                                ServerType::Rtmp | ServerType::ButtLink
+                                            ) {
+                                                ui.label("Note");
+                                                ui.label(
+                                                    RichText::new(
+                                                        "This server type is not available in this build.",
+                                                    )
+                                                    .color(self.palette.warning),
+                                                );
+                                            }
                                             ui.end_row();
                                             ui.label("Address");
                                             ui.text_edit_singleline(&mut server.address);
@@ -365,7 +376,7 @@ impl ButtApp {
                             ui.end_row();
                             ui.label("Codec");
                             ComboBox::from_id_salt("encoder-codec").selected_text(encoder.codec.label()).show_ui(ui, |ui| {
-                                for codec in [Codec::Mp3, Codec::Aac, Codec::Opus, Codec::Vorbis, Codec::Flac, Codec::Wav] {
+                                for codec in [Codec::Mp3, Codec::Wav] {
                                     ui.selectable_value(&mut encoder.codec, codec, codec.label());
                                 }
                             });
@@ -406,7 +417,10 @@ impl ButtApp {
                         if encoder.manual_bandwidth {
                             ui.add(DragValue::new(&mut encoder.bandwidth_hz).suffix(" Hz").range(1_000..=48_000));
                         }
-                        ui.label(RichText::new("The Rust audio engine currently outputs MP3 and WAV. Other codecs fall back to MP3 with a visible status message.").color(self.palette.muted));
+                        if !encoder.codec.is_available() {
+                            encoder.codec = Codec::Mp3;
+                        }
+                        ui.label(RichText::new("MP3 and WAV are available. Other formats are not supported in this build.").color(self.palette.muted));
                         if let Some(existing) = self.config.encoders.iter_mut().find(|existing| existing.id == encoder.id) {
                             *existing = encoder;
                         }
@@ -796,7 +810,7 @@ impl ButtApp {
                         .selected_text(&self.config.song.protocol)
                         .width(160.0)
                         .show_ui(ui, |ui| {
-                            for protocol in ["ICY", "Shoutcast v1", "Shoutcast v2", "RTMP"] {
+                            for protocol in ["ICY", "Shoutcast v1", "Shoutcast v2"] {
                                 ui.selectable_value(
                                     &mut self.config.song.protocol,
                                     protocol.into(),
@@ -805,7 +819,10 @@ impl ButtApp {
                             }
                         });
                 });
-                ui.label(RichText::new("Icecast and Shoutcast metadata are sent through the server admin endpoint.").color(self.palette.muted));
+                ui.label(
+                    RichText::new("Metadata is sent through the configured server admin endpoint.")
+                        .color(self.palette.muted),
+                );
             }
             SettingsPage::AudioPlayer => {
                 ui.checkbox(&mut self.config.player.auto_crossfade, "Auto crossfade");
@@ -819,51 +836,9 @@ impl ButtApp {
                 ui.label("Monitor device");
                 ui.text_edit_singleline(&mut self.config.player.monitor_device);
             }
-            SettingsPage::NetworkControl => {
-                ui.checkbox(&mut self.config.network.enabled, "Enable network control");
-                ui.checkbox(
-                    &mut self.config.network.allow_remote,
-                    "Allow remote connections",
-                );
-                ui.checkbox(
-                    &mut self.config.network.require_token,
-                    "Require access token",
-                );
-                ui.add(DragValue::new(&mut self.config.network.port).range(1..=65_535));
-                ui.label("Access token");
-                ui.add(TextEdit::singleline(&mut self.config.network.token).password(true));
-                ui.label(RichText::new("Network control settings are stored but the listener is not implemented in this build.").color(self.palette.muted));
-            }
-            SettingsPage::MidiControl => {
-                ui.checkbox(&mut self.config.midi.enabled, "Enable MIDI control");
-                ui.checkbox(&mut self.config.midi.learn_mode, "MIDI learn mode");
-                ui.label("Device");
-                ui.text_edit_singleline(&mut self.config.midi.device);
+            SettingsPage::NetworkControl | SettingsPage::MidiControl | SettingsPage::ButtLink => {
                 ui.label(
-                    RichText::new("MIDI mappings are stored for configuration only.")
-                        .color(self.palette.muted),
-                );
-                for (index, mapping) in self.config.midi.mappings.iter_mut().enumerate() {
-                    ui.label(format!("Mapping {}", index + 1));
-                    ui.text_edit_singleline(mapping);
-                }
-                if ui.button("Add mapping").clicked() {
-                    self.config.midi.mappings.push(String::new());
-                }
-            }
-            SettingsPage::ButtLink => {
-                ui.checkbox(&mut self.config.butt_link.enabled, "Enable BUTTno Link");
-                ui.label("Host");
-                ui.text_edit_singleline(&mut self.config.butt_link.host);
-                ui.add(DragValue::new(&mut self.config.butt_link.port).range(1..=65_535));
-                ui.label("Room");
-                ui.text_edit_singleline(&mut self.config.butt_link.room);
-                ui.label("Username");
-                ui.text_edit_singleline(&mut self.config.butt_link.username);
-                ui.label("Password");
-                ui.add(TextEdit::singleline(&mut self.config.butt_link.password).password(true));
-                ui.label(
-                    RichText::new("BUTTno Link transport is not implemented in this build.")
+                    RichText::new("This section is not available in this build.")
                         .color(self.palette.muted),
                 );
             }
@@ -1464,19 +1439,9 @@ impl ButtApp {
             .open(&mut open)
             .default_size([960.0, 650.0])
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if ui.selectable_label(self.effects_tab == 0, "Built-in effects").clicked() {
-                        self.effects_tab = 0;
-                    }
-                    if ui.selectable_label(self.effects_tab == 1, "VST3 plugins").clicked() {
-                        self.effects_tab = 1;
-                    }
-                });
+                ui.label(RichText::new("Built-in processing").strong());
                 ui.separator();
                 ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    if self.effects_tab == 1 {
-                        ui.label(RichText::new("VST3 plugin hosting is not available in this Rust build.").color(self.palette.muted));
-                    } else {
                         ui.horizontal(|ui| {
                             ui.label("Order");
                             ComboBox::from_id_salt("effect-order").selected_text(if self.effect_order == 0 { "EQ > Compressor > Limiter" } else { "Compressor > EQ > Limiter" }).show_ui(ui, |ui| {
@@ -1522,7 +1487,6 @@ impl ButtApp {
                         ui.add(Slider::new(&mut self.config.dsp.limiter_attack_ms, 0.1..=100.0).text("Attack ms"));
                         ui.add(Slider::new(&mut self.config.dsp.limiter_release_ms, 1.0..=1000.0).text("Release ms"));
                         ui.label(RichText::new("Master gain, compression, and limiting affect captured audio. EQ controls are stored but not applied by this build.").color(self.palette.muted));
-                    }
                     ui.separator();
                     self.window_actions(ui, &mut action);
                 });

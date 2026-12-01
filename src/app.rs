@@ -1007,7 +1007,7 @@ impl eframe::App for ButtApp {
 impl ButtApp {
     pub(crate) fn draw_toolbar(&mut self, ctx: &egui::Context) {
         egui::containers::TopBottomPanel::top("toolbar")
-            .exact_height(90.0)
+            .exact_height(84.0)
             .frame(
                 Frame::new()
                     .fill(self.palette.toolbar)
@@ -1018,100 +1018,51 @@ impl ButtApp {
                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
                 ui.horizontal_centered(|ui| {
                     self.draw_brand(ui);
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Settings,
-                        "Settings",
-                        self.show_settings,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.begin_edit();
-                        self.show_settings = true;
-                    }
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Player,
-                        "Audio Player",
-                        self.show_player,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.show_player = true;
-                    }
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Scheduler,
-                        "Scheduler",
-                        self.show_scheduler,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.begin_edit();
-                        self.show_scheduler = true;
-                    }
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Stations,
-                        "Stations",
-                        self.show_stations,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.begin_edit();
-                        self.show_stations = true;
-                    }
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Servers,
-                        "Servers",
-                        self.show_servers,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.begin_edit();
-                        self.show_servers = true;
-                    }
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Encoders,
-                        "Encoders",
-                        self.show_encoders,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.begin_edit();
-                        self.show_encoders = true;
-                    }
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Effects,
-                        "Effects",
-                        self.show_effects,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.begin_edit();
-                        self.show_effects = true;
-                    }
-                    if toolbar_button(
-                        ui,
-                        ToolbarIcon::Mixer,
-                        "Mixer",
-                        self.show_mixer,
-                        self.palette,
-                    )
-                    .clicked()
-                    {
-                        self.begin_edit();
-                        self.show_mixer = true;
+                    ui.add_space(8.0);
+                    for (icon, label, selected, action) in [
+                        (ToolbarIcon::Stations, "Stations", self.show_stations, 0u8),
+                        (ToolbarIcon::Servers, "Servers", self.show_servers, 1),
+                        (ToolbarIcon::Encoders, "Encoders", self.show_encoders, 2),
+                        (ToolbarIcon::Player, "Player", self.show_player, 3),
+                        (ToolbarIcon::Scheduler, "Scheduler", self.show_scheduler, 4),
+                        (ToolbarIcon::Effects, "Effects", self.show_effects, 5),
+                        (ToolbarIcon::Mixer, "Mixer", self.show_mixer, 6),
+                        (ToolbarIcon::Settings, "Settings", self.show_settings, 7),
+                    ] {
+                        if toolbar_button(ui, icon, label, selected, self.palette).clicked() {
+                            match action {
+                                0 => {
+                                    self.begin_edit();
+                                    self.show_stations = true;
+                                }
+                                1 => {
+                                    self.begin_edit();
+                                    self.show_servers = true;
+                                }
+                                2 => {
+                                    self.begin_edit();
+                                    self.show_encoders = true;
+                                }
+                                3 => self.show_player = true,
+                                4 => {
+                                    self.begin_edit();
+                                    self.show_scheduler = true;
+                                }
+                                5 => {
+                                    self.begin_edit();
+                                    self.show_effects = true;
+                                }
+                                6 => {
+                                    self.begin_edit();
+                                    self.show_mixer = true;
+                                }
+                                7 => {
+                                    self.begin_edit();
+                                    self.show_settings = true;
+                                }
+                                _ => {}
+                            }
+                        }
                     }
                 });
             });
@@ -1149,9 +1100,9 @@ impl ButtApp {
             .show(ctx, |ui| {
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
-                        ui.set_width((ui.available_width() - 148.0).max(360.0));
+                        ui.set_width((ui.available_width() - 144.0).max(360.0));
                         self.draw_streaming(ui);
-                        ui.add_space(14.0);
+                        ui.add_space(12.0);
                         self.draw_current_song(ui);
                         ui.add_space(12.0);
                         self.draw_recording(ui);
@@ -1161,12 +1112,12 @@ impl ButtApp {
                         ui.set_width(128.0);
                         frame(self.palette.panel, self.palette.border, 16, 14).show(ui, |ui| {
                             ui.label(
-                                RichText::new("STREAM LEVEL")
+                                RichText::new("INPUT LEVEL")
                                     .size(11.0)
                                     .color(self.palette.muted),
                             );
                             ui.label(
-                                RichText::new(format!("{:.1} LUFS", self.audio.rms_db()))
+                                RichText::new(format!("{:.1} dB", self.audio.rms_db()))
                                     .size(18.0)
                                     .strong()
                                     .color(self.palette.text),
@@ -1176,16 +1127,9 @@ impl ButtApp {
                                 ui,
                                 self.audio.peak_db(),
                                 self.audio.rms_db(),
-                                (ui.available_height() - 150.0).max(240.0),
+                                (ui.available_height() - 40.0).max(220.0),
                                 self.palette,
                             );
-                            ui.add_space(12.0);
-                            ui.label(
-                                RichText::new("Loudness range")
-                                    .size(11.0)
-                                    .color(self.palette.muted),
-                            );
-                            ui.label(RichText::new("0.0 LU").size(14.0).color(self.palette.text));
                         });
                     });
                 });
@@ -1195,42 +1139,60 @@ impl ButtApp {
     pub(crate) fn draw_streaming(&mut self, ui: &mut Ui) {
         let palette = self.palette;
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                section_heading(ui, "Streaming", palette);
-                ui.label(
-                    RichText::new("Connect and monitor your live stations")
-                        .size(13.0)
-                        .color(palette.muted),
-                );
-            });
+            section_heading(ui, "Streaming", palette);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let disconnect = egui::Button::new(RichText::new("Disconnect all").strong())
-                    .fill(palette.danger_soft)
-                    .min_size(Vec2::new(148.0, 42.0));
-                if ui.add(disconnect).clicked() {
+                if ui
+                    .add(
+                        egui::Button::new("Disconnect all")
+                            .fill(palette.danger_soft)
+                            .min_size(Vec2::new(120.0, 36.0)),
+                    )
+                    .clicked()
+                {
                     self.disconnect_all();
                 }
-                let connect = egui::Button::new(RichText::new("Connect all").strong())
-                    .fill(palette.accent)
-                    .min_size(Vec2::new(136.0, 42.0));
-                if ui.add(connect).clicked() {
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("Connect all").strong())
+                            .fill(palette.accent)
+                            .min_size(Vec2::new(112.0, 36.0)),
+                    )
+                    .clicked()
+                {
                     self.connect_all();
+                }
+                if ui
+                    .add(egui::Button::new("Add station").min_size(Vec2::new(104.0, 36.0)))
+                    .clicked()
+                {
+                    self.begin_edit();
+                    self.add_station();
+                    self.show_stations = true;
                 }
             });
         });
-        ui.add_space(4.0);
+        ui.add_space(6.0);
         let stations = self.config.stations.clone();
+        if stations.is_empty() {
+            frame(self.palette.panel, self.palette.border, 16, 18).show(ui, |ui| {
+                ui.label(RichText::new("No stations configured.").color(self.palette.muted));
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("Add station").strong())
+                            .fill(palette.accent),
+                    )
+                    .clicked()
+                {
+                    self.begin_edit();
+                    self.add_station();
+                    self.show_stations = true;
+                }
+            });
+            return;
+        }
         for station in &stations {
             self.draw_station_card(ui, station);
             ui.add_space(10.0);
-        }
-        if stations.is_empty() {
-            frame(self.palette.panel, self.palette.border, 16, 18).show(ui, |ui| {
-                ui.label(
-                    RichText::new("No stations configured. Open Stations to add one.")
-                        .color(self.palette.muted),
-                );
-            });
         }
     }
 
@@ -1243,17 +1205,15 @@ impl ButtApp {
         let server_name = self
             .config
             .server(station.server_id)
-            .map(|server| server.name.clone())
+            .map(|s| s.name.clone())
             .unwrap_or_else(|| "Missing server".into());
         let encoder_name = self
             .config
             .encoder(station.encoder_id)
-            .map(|encoder| encoder.codec.label())
+            .map(|e| e.codec.label())
             .unwrap_or("Missing encoder");
         let palette = self.palette;
         frame(palette.panel, palette.border, 16, 14).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            ui.set_min_height(82.0);
             ui.horizontal(|ui| {
                 status_dot(ui, runtime.state == ConnectionState::Connected, palette);
                 ui.vertical(|ui| {
@@ -1264,7 +1224,7 @@ impl ButtApp {
                             .color(palette.text),
                     );
                     ui.label(
-                        RichText::new(format!("{server_name}  /  {encoder_name}"))
+                        RichText::new(format!("{server_name} / {encoder_name}"))
                             .size(12.5)
                             .color(palette.muted),
                     );
@@ -1275,9 +1235,7 @@ impl ButtApp {
                     if ui
                         .add_enabled(
                             connected || connecting,
-                            egui::Button::new("Disconnect")
-                                .fill(palette.panel_alt)
-                                .min_size(Vec2::new(108.0, 36.0)),
+                            egui::Button::new("Disconnect").min_size(Vec2::new(100.0, 34.0)),
                         )
                         .clicked()
                     {
@@ -1288,42 +1246,38 @@ impl ButtApp {
                             !connected && !connecting,
                             egui::Button::new(if connecting { "Connecting" } else { "Connect" })
                                 .fill(palette.accent)
-                                .min_size(Vec2::new(102.0, 36.0)),
+                                .min_size(Vec2::new(96.0, 34.0)),
                         )
                         .clicked()
                     {
                         self.connect_station(station.id);
                     }
+                    if ui.button("Edit").clicked() {
+                        self.begin_edit();
+                        self.selected_station = station.id;
+                        self.show_stations = true;
+                    }
                 });
             });
-            ui.add_space(2.0);
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let elapsed = runtime
                     .connected_at
-                    .map(|started| started.elapsed().as_secs_f64())
+                    .map(|s| s.elapsed().as_secs_f64())
                     .unwrap_or(0.0);
-                ui.label(RichText::new("Stream time").size(11.5).color(palette.muted));
                 ui.label(
-                    RichText::new(format_time(elapsed))
-                        .size(12.5)
-                        .color(palette.text),
+                    RichText::new(format!("Time {}", format_time(elapsed)))
+                        .size(12.0)
+                        .color(palette.muted),
                 );
-                ui.add_space(24.0);
-                ui.label(RichText::new("Listeners").size(11.5).color(palette.muted));
-                ui.label(
-                    RichText::new(runtime.listeners.to_string())
-                        .size(12.5)
-                        .color(palette.text),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(&runtime.message).size(11.5).color(
-                        if runtime.state == ConnectionState::Error {
-                            palette.danger
-                        } else {
-                            palette.muted
-                        },
-                    ));
-                });
+                ui.separator();
+                ui.label(RichText::new(&runtime.message).size(12.0).color(
+                    if runtime.state == ConnectionState::Error {
+                        palette.danger
+                    } else {
+                        palette.muted
+                    },
+                ));
             });
         });
     }
@@ -1331,35 +1285,28 @@ impl ButtApp {
     pub(crate) fn draw_current_song(&mut self, ui: &mut Ui) {
         let palette = self.palette;
         frame(palette.panel, palette.border, 16, 14).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 6.0;
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new("Current song")
-                        .size(15.0)
-                        .strong()
-                        .color(palette.text),
-                );
-                ui.label(
-                    RichText::new("This metadata is shown to your listeners.")
-                        .size(12.5)
-                        .color(palette.muted),
-                );
-            });
+            ui.label(
+                RichText::new("Now Playing")
+                    .size(15.0)
+                    .strong()
+                    .color(palette.text),
+            );
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
-                let width = (ui.available_width() - 116.0).max(180.0);
-                ui.add_sized(
-                    [width, 38.0],
-                    TextEdit::singleline(&mut self.config.current_song)
-                        .background_color(palette.input)
-                        .margin(Margin::symmetric(12, 8)),
-                );
+                let width = (ui.available_width() - 108.0).max(180.0);
+                let edit = TextEdit::singleline(&mut self.config.current_song)
+                    .hint_text("Artist - Title")
+                    .desired_width(width);
+                let resp = ui.add(edit);
+                let submit = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if ui
                     .add(
                         egui::Button::new(RichText::new("Update").strong())
                             .fill(palette.accent)
-                            .min_size(Vec2::new(104.0, 38.0)),
+                            .min_size(Vec2::new(96.0, 34.0)),
                     )
                     .clicked()
+                    || submit
                 {
                     self.update_song();
                 }
@@ -1370,7 +1317,6 @@ impl ButtApp {
     pub(crate) fn draw_recording(&mut self, ui: &mut Ui) {
         let palette = self.palette;
         frame(palette.panel, palette.border, 16, 14).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 6.0;
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(
@@ -1381,11 +1327,11 @@ impl ButtApp {
                     );
                     let elapsed = self
                         .recording_started
-                        .map(|started| started.elapsed().as_secs_f64())
+                        .map(|s| s.elapsed().as_secs_f64())
                         .unwrap_or(0.0);
                     ui.label(
                         RichText::new(format_time(elapsed))
-                            .size(26.0)
+                            .size(24.0)
                             .strong()
                             .color(if self.recording_started.is_some() {
                                 palette.success
@@ -1393,17 +1339,19 @@ impl ButtApp {
                                 palette.text
                             }),
                     );
-                    if let Some(path) = &self.recording_path {
-                        ui.label(
-                            RichText::new(path.display().to_string())
-                                .size(11.5)
-                                .color(palette.muted),
-                        );
-                    }
+                    let target = self
+                        .recording_path
+                        .as_ref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| self.config.recording.folder.display().to_string());
+                    ui.add(
+                        egui::Label::new(RichText::new(target).size(11.5).color(palette.muted))
+                            .truncate(),
+                    );
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add(egui::Button::new("Settings").min_size(Vec2::new(94.0, 38.0)))
+                        .add(egui::Button::new("Settings").min_size(Vec2::new(84.0, 34.0)))
                         .clicked()
                     {
                         self.begin_edit();
@@ -1411,7 +1359,7 @@ impl ButtApp {
                         self.show_settings = true;
                     }
                     if ui
-                        .add(egui::Button::new("Folder").min_size(Vec2::new(88.0, 38.0)))
+                        .add(egui::Button::new("Folder").min_size(Vec2::new(76.0, 34.0)))
                         .clicked()
                     {
                         self.open_recording_folder();
@@ -1421,7 +1369,7 @@ impl ButtApp {
                             .add(
                                 egui::Button::new(RichText::new("Stop").strong())
                                     .fill(palette.danger)
-                                    .min_size(Vec2::new(88.0, 38.0)),
+                                    .min_size(Vec2::new(80.0, 34.0)),
                             )
                             .clicked()
                         {
@@ -1429,9 +1377,9 @@ impl ButtApp {
                         }
                     } else if ui
                         .add(
-                            egui::Button::new(RichText::new("Start").strong())
+                            egui::Button::new(RichText::new("Record").strong())
                                 .fill(palette.accent)
-                                .min_size(Vec2::new(88.0, 38.0)),
+                                .min_size(Vec2::new(80.0, 34.0)),
                         )
                         .clicked()
                     {

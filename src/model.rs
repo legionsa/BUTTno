@@ -54,6 +54,10 @@ impl Codec {
             Self::Wav => "audio/wav",
         }
     }
+
+    pub fn is_available(self) -> bool {
+        matches!(self, Self::Mp3 | Self::Wav)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -760,16 +764,13 @@ impl SettingsPage {
         }
     }
 
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 9] = [
         Self::Audio,
         Self::Stream,
         Self::Record,
         Self::SongUpdate,
         Self::SongProtocol,
         Self::AudioPlayer,
-        Self::NetworkControl,
-        Self::MidiControl,
-        Self::ButtLink,
         Self::Notifications,
         Self::Security,
         Self::Misc,
