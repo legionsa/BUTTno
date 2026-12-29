@@ -15,7 +15,9 @@
 
 BUTTno is an independent Rust desktop application for internet radio broadcasting, streaming, and recording. It is built with `eframe` and `egui`, captures audio with `cpal`, and implements the BUTT 1.47 feature set in its own Rust codebase, plus a broadcast delay safety feature inspired by OBS.
 
-BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not include BUTTM source code, binaries, icons, screenshots, manuals, or other proprietary assets.
+BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not include BUTTM source code, binaries, icons, screenshots, manuals, or other proprietary assets. 
+
+Why did we create BUTTno? We need a crucial feature such as a stream delay like in OBS. Also, a different direction over the product development.
 
 ## Download
 
