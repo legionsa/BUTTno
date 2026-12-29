@@ -102,17 +102,27 @@ pub struct ServerConfig {
     pub bearer_token: String,
 }
 
+fn prefill(env_value: Option<&'static str>, fallback: &str) -> String {
+    env_value.unwrap_or(fallback).to_string()
+}
+
+fn prefill_port() -> u16 {
+    option_env!("BUTTNO_PREFILL_PORT")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(8000)
+}
+
 impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             id: 1,
-            name: "icecast".into(),
+            name: prefill(option_env!("BUTTNO_PREFILL_NAME"), "icecast"),
             server_type: ServerType::Icecast,
-            address: "localhost".into(),
-            port: 8000,
-            username: "source".into(),
-            password: String::new(),
-            mountpoint: "stream".into(),
+            address: prefill(option_env!("BUTTNO_PREFILL_HOST"), "localhost"),
+            port: prefill_port(),
+            username: prefill(option_env!("BUTTNO_PREFILL_USER"), "source"),
+            password: prefill(option_env!("BUTTNO_PREFILL_PASS"), ""),
+            mountpoint: prefill(option_env!("BUTTNO_PREFILL_MOUNTPOINT"), "stream"),
             legacy_icecast: false,
             inline_metadata: false,
             encryption: false,
@@ -952,7 +962,6 @@ impl Default for Config {
             servers: vec![
                 ServerConfig {
                     id: 1,
-                    name: "icecast".into(),
                     server_type: ServerType::Icecast,
                     ..ServerConfig::default()
                 },
@@ -960,6 +969,10 @@ impl Default for Config {
                     id: 2,
                     name: "shoutcast".into(),
                     server_type: ServerType::Shoutcast,
+                    address: "localhost".into(),
+                    port: 8000,
+                    username: "source".into(),
+                    password: String::new(),
                     ..ServerConfig::default()
                 },
             ],

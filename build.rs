@@ -28,7 +28,33 @@ fn which(name: &str) -> Option<PathBuf> {
     None
 }
 
+fn emit_prefill_defaults() {
+    println!("cargo:rerun-if-changed=.local/prefill.json");
+    let Ok(text) = fs::read_to_string(".local/prefill.json") else {
+        return;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return;
+    };
+    for (key, env_name) in [
+        ("name", "BUTTNO_PREFILL_NAME"),
+        ("address", "BUTTNO_PREFILL_HOST"),
+        ("username", "BUTTNO_PREFILL_USER"),
+        ("password", "BUTTNO_PREFILL_PASS"),
+        ("mountpoint", "BUTTNO_PREFILL_MOUNTPOINT"),
+    ] {
+        if let Some(text) = value.get(key).and_then(|item| item.as_str()) {
+            let clean = text.replace(['\r', '\n'], " ");
+            println!("cargo:rustc-env={env_name}={clean}");
+        }
+    }
+    if let Some(port) = value.get("port").and_then(|item| item.as_u64()) {
+        println!("cargo:rustc-env=BUTTNO_PREFILL_PORT={port}");
+    }
+}
+
 fn main() {
+    emit_prefill_defaults();
     println!("cargo:rerun-if-changed=assets/BUTTno.ico");
     println!("cargo:rerun-if-changed=build.rs");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {

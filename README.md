@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.2.0-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.0-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -21,23 +21,23 @@ BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not i
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.2.0.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.2.0.dmg) | 11,813,376 bytes (11 MB) | `fb830f2f702bbb845aebfc1c524f3ccaf9088056edcc8231074ef657f1c4e81c` |
-| Windows x64 | [BUTTno-0.2.0-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.2.0-windows-x64.exe) | 27,678,720 bytes (26 MB) | `2118071ce907f5e29e789e68418d0e6b0acdcca12ec905e818970ee21569f2ce` |
+| macOS Apple Silicon | [BUTTno-0.3.0.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.0.dmg) | 11,865,600 bytes (11 MB) | `32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0` |
+| Windows x64 | [BUTTno-0.3.0-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.0-windows-x64.exe) | 27,728,384 bytes (26 MB) | `51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.2.0.dmg`
-- `dist/BUTTno-0.2.0-windows-x64.exe`
+- `dist/BUTTno-0.3.0.dmg`
+- `dist/BUTTno-0.3.0-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-fb830f2f702bbb845aebfc1c524f3ccaf9088056edcc8231074ef657f1c4e81c  BUTTno-0.2.0.dmg
-2118071ce907f5e29e789e68418d0e6b0acdcca12ec905e818970ee21569f2ce  BUTTno-0.2.0-windows-x64.exe
+32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0  BUTTno-0.3.0.dmg
+51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb  BUTTno-0.3.0-windows-x64.exe
 ```
 
 macOS:
@@ -49,12 +49,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.2.0-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.0-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.2.0 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.0 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -85,21 +85,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.2.0.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.2.0/BUTTno-0.2.0.dmg",
-      "sha256": "fb830f2f702bbb845aebfc1c524f3ccaf9088056edcc8231074ef657f1c4e81c",
-      "size": 11813376
+      "name": "BUTTno-0.3.0.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0.dmg",
+      "sha256": "32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0",
+      "size": 11865600
     },
     "windows": {
-      "name": "BUTTno-0.2.0-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.2.0/BUTTno-0.2.0-windows-x64.exe",
-      "sha256": "2118071ce907f5e29e789e68418d0e6b0acdcca12ec905e818970ee21569f2ce",
-      "size": 27678720
+      "name": "BUTTno-0.3.0-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0-windows-x64.exe",
+      "sha256": "51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb",
+      "size": 27728384
     }
   }
 }
@@ -130,7 +130,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 ## Implemented
 
 - **Main window**: full-height sidebar navigation with Hugeicons, dot-matrix display with cycleable online time, data sent, recording time, data recorded and On Air state, functional Stream/Record VU meter tabs (solid/gradient), gain slider (-24..+24 dB, double-click reset, right-click numeric entry, disable option), broadcast delay controls with Seconds/Minutes dropdown, and flat station, song-source and recording panes.
-- **Interface**: macOS 27 Golden Gate layout principles (full-height sidebar, flat content plane, hairline dividers, restrained Liquid Glass style on transient windows, SF Pro and SF Mono typography, dark and light appearances, accessible contrast). All icons are Hugeicons Stroke Rounded SVGs under the MIT license (see `assets/icons/LICENSE.md`).
+- **Interface**: Server Manager form scrolls with a fixed Save and Cancel footer so every field and action stays reachable. macOS 27 Golden Gate layout principles (full-height sidebar, flat content plane, hairline dividers, restrained Liquid Glass style on transient windows, SF Pro and SF Mono typography, dark and light appearances, accessible contrast). All icons are Hugeicons Stroke Rounded SVGs under the MIT license (see `assets/icons/LICENSE.md`).
 - **App icon**: original glassmorphic squircle icon with violet broadcast waves, a glossy purple sphere, and a diagonal frosted glass capsule, stored as `assets/icon.png`, `assets/BUTTno.icns`, `assets/icon.iconset`, and `assets/BUTTno.ico`.
 - **Audio**: primary/secondary input device selection, remember device by name or ID, device rescanning, sample-rate and buffer settings, per-input channel mapping, mono/stereo stream and recording channel modes, auto ducking, independent signal-present/silent thresholds, automatic stream/recording triggers with duration timers.
 - **Mixer**: per-source faders (Input 1, Input 2, Audio Player, Streaming, Recording, Master), mute buttons, crossfader (left/right blend), live application, double-click reset.

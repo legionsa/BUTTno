@@ -1,6 +1,6 @@
 [package]
 name = "buttno"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [dependencies]
@@ -32,3 +32,6 @@ webrtc = "0.14"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console"] }
+
+[build-dependencies]
+serde_json = "1.0"

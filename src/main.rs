@@ -92,6 +92,10 @@ fn main() -> eframe::Result<()> {
                     .with_position([state.x, state.y])
                     .with_inner_size([state.width.max(900.0), state.height.max(620.0)]);
             }
+            let icon_data =
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon_256.png"))
+                    .expect("decode BUTTno app icon");
+            let viewport = viewport.with_icon(icon_data);
             let native_options = NativeOptions {
                 viewport,
                 vsync: true,
@@ -100,7 +104,7 @@ fn main() -> eframe::Result<()> {
             };
             let handle = runtime.handle().clone();
             let result = eframe::run_native(
-                "BUTTno 0.2.0",
+                concat!("BUTTno ", env!("CARGO_PKG_VERSION")),
                 native_options,
                 Box::new(move |cc| Ok(Box::new(ButtApp::new(cc, handle, options)))),
             );

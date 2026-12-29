@@ -3318,33 +3318,45 @@ impl ButtApp {
                 .unwrap_or_default();
             ui.horizontal(|ui| {
                 status_dot(ui, runtime.state == ConnectionState::Connected, palette);
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    ui.label(
-                        RichText::new(&station.name)
-                            .size(12.5)
-                            .strong()
-                            .color(palette.text),
-                    );
-                    let (detail, color) = match runtime.state {
-                        ConnectionState::Error => (runtime.message.clone(), palette.danger),
-                        ConnectionState::Connecting => ("Connecting".to_string(), palette.warning),
-                        ConnectionState::Connected => (
-                            if self.config.stream.show_listeners {
-                                format!("Connected, {} listeners", runtime.listeners)
-                            } else {
-                                "Connected".to_string()
-                            },
-                            palette.muted,
-                        ),
-                        ConnectionState::Disconnected => {
-                            ("Disconnected".to_string(), palette.muted)
+                let (detail, color) = match runtime.state {
+                    ConnectionState::Error => (runtime.message.clone(), palette.danger),
+                    ConnectionState::Connecting => ("Connecting".to_string(), palette.warning),
+                    ConnectionState::Connected => (
+                        if self.config.stream.show_listeners {
+                            format!("Connected, {} listeners", runtime.listeners)
+                        } else {
+                            "Connected".to_string()
+                        },
+                        palette.muted,
+                    ),
+                    ConnectionState::Disconnected => ("Disconnected".to_string(), palette.muted),
+                };
+                let available = ui.available_width();
+                let text_width = (available - 108.0).max(80.0);
+                ui.allocate_ui_with_layout(
+                    Vec2::new(text_width, 34.0),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        ui.set_max_width(text_width);
+                        ui.spacing_mut().item_spacing.y = 1.0;
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(&station.name)
+                                    .size(12.5)
+                                    .strong()
+                                    .color(palette.text),
+                            )
+                            .truncate(),
+                        );
+                        let detail_response = ui.add(
+                            egui::Label::new(RichText::new(&detail).size(11.0).color(color))
+                                .truncate(),
+                        );
+                        if !detail.is_empty() {
+                            detail_response.on_hover_text(detail);
                         }
-                    };
-                    ui.add(
-                        egui::Label::new(RichText::new(detail).size(11.0).color(color)).truncate(),
-                    );
-                });
+                    },
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if matches!(
                         runtime.state,

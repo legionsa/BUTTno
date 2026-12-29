@@ -1,19 +1,19 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.2.0: macOS Golden Gate interface with Hugeicons, original app icon, broadcast delay with Seconds or Minutes, GitHub manifest updater with SHA-256 verified downloads, BUTT 1.47 feature set, and a Windows x64 build.",
+  "notes": "BUTTno 0.3.0: glassmorphic app icon, simplified scrollable Server Manager with fixed Save footer, prefilled server defaults that remember saved values, hardcoded official GitHub manifest URL, overflow-safe station errors, BUTT 1.47 feature set, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.2.0.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.2.0/BUTTno-0.2.0.dmg",
-      "sha256": "fb830f2f702bbb845aebfc1c524f3ccaf9088056edcc8231074ef657f1c4e81c",
-      "size": 11813376
+      "name": "BUTTno-0.3.0.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0.dmg",
+      "sha256": "32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0",
+      "size": 11865600
     },
     "windows": {
-      "name": "BUTTno-0.2.0-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.2.0/BUTTno-0.2.0-windows-x64.exe",
-      "sha256": "2118071ce907f5e29e789e68418d0e6b0acdcca12ec905e818970ee21569f2ce",
-      "size": 27678720
+      "name": "BUTTno-0.3.0-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0-windows-x64.exe",
+      "sha256": "51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb",
+      "size": 27728384
     }
   }
 }

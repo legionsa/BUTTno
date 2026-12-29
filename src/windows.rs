@@ -1635,23 +1635,38 @@ impl ButtApp {
         let mut trust_toggle: Option<(u64, bool)> = None;
         egui::Window::new("Server Manager")
             .open(&mut open)
-            .default_size([900.0, 620.0])
+            .default_size([900.0, 540.0])
+            .min_width(820.0)
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
+                let palette = self.palette;
+                let selected_server = self.selected_server;
+                let hide_password = self.config.security.hide_passwords;
+                let form_height = 360.0;
+                ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
-                        ui.set_width(190.0);
-                        let servers = self.config.servers.clone();
-                        for server in &servers {
-                            if ui
-                                .selectable_label(
-                                    self.selected_server == server.id,
-                                    format!("{} ({})", server.name, server.server_type.label()),
-                                )
-                                .clicked()
-                            {
-                                self.selected_server = server.id;
-                            }
-                        }
+                        ui.set_width(172.0);
+                        ScrollArea::vertical()
+                            .id_salt("server-list-scroll")
+                            .max_height(330.0)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                let servers = self.config.servers.clone();
+                                for server in &servers {
+                                    if ui
+                                        .selectable_label(
+                                            self.selected_server == server.id,
+                                            format!(
+                                                "{} ({})",
+                                                server.name,
+                                                server.server_type.label()
+                                            ),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.selected_server = server.id;
+                                    }
+                                }
+                            });
                         ui.separator();
                         ui.horizontal(|ui| {
                             if ui.button("Add").clicked() {
@@ -1665,239 +1680,269 @@ impl ButtApp {
                             }
                         });
                     });
-                    ui.separator();
+                    let (separator_rect, _) =
+                        ui.allocate_exact_size(Vec2::new(1.0, form_height), egui::Sense::hover());
+                    ui.painter().vline(
+                        separator_rect.center().x,
+                        separator_rect.y_range(),
+                        egui::Stroke::new(1.0_f32, palette.separator),
+                    );
                     ui.vertical(|ui| {
-                        let pos = self
-                            .config
-                            .servers
-                            .iter()
-                            .position(|server| server.id == self.selected_server);
-                        let Some(pos) = pos else {
-                            ui.label("No server selected");
-                            return;
-                        };
-                        let server = &mut self.config.servers[pos];
-                        let hide_password = self.config.security.hide_passwords;
-                        egui::Grid::new("server-grid")
-                            .num_columns(2)
-                            .spacing([12.0, 8.0])
+                        ui.set_min_width(648.0);
+                        ScrollArea::vertical()
+                            .id_salt("server-form-scroll")
+                            .max_height(form_height)
+                            .scroll_bar_visibility(
+                                egui::scroll_area::ScrollBarVisibility::AlwaysVisible,
+                            )
+                            .auto_shrink([false, false])
                             .show(ui, |ui| {
-                                ui.label("Name");
-                                ui.add(TextEdit::singleline(&mut server.name).desired_width(300.0));
-                                ui.end_row();
-                                ui.label("Type");
-                                ComboBox::from_id_salt("server-type")
-                                    .selected_text(server.server_type.label())
-                                    .width(300.0)
-                                    .show_ui(ui, |ui| {
-                                        for kind in [
-                                            ServerType::Icecast,
-                                            ServerType::Shoutcast,
-                                            ServerType::WebRtc,
-                                        ] {
-                                            ui.selectable_value(
-                                                &mut server.server_type,
-                                                kind,
-                                                kind.label(),
+                                let pos = self
+                                    .config
+                                    .servers
+                                    .iter()
+                                    .position(|server| server.id == selected_server);
+                                let Some(pos) = pos else {
+                                    ui.label("No server selected");
+                                    return;
+                                };
+                                let server = &mut self.config.servers[pos];
+                                egui::Grid::new("server-grid")
+                                    .num_columns(2)
+                                    .spacing([12.0, 8.0])
+                                    .show(ui, |ui| {
+                                        ui.label("Name");
+                                        ui.add(
+                                            TextEdit::singleline(&mut server.name)
+                                                .desired_width(300.0),
+                                        );
+                                        ui.end_row();
+                                        ui.label("Type");
+                                        ComboBox::from_id_salt("server-type")
+                                            .selected_text(server.server_type.label())
+                                            .width(300.0)
+                                            .show_ui(ui, |ui| {
+                                                for kind in [
+                                                    ServerType::Icecast,
+                                                    ServerType::Shoutcast,
+                                                    ServerType::WebRtc,
+                                                ] {
+                                                    ui.selectable_value(
+                                                        &mut server.server_type,
+                                                        kind,
+                                                        kind.label(),
+                                                    );
+                                                }
+                                            });
+                                        ui.end_row();
+                                        if server.server_type == ServerType::WebRtc {
+                                            ui.label("WHIP URL");
+                                            ui.add(
+                                                TextEdit::singleline(&mut server.whip_url)
+                                                    .hint_text("https://host/whip/endpoint")
+                                                    .desired_width(300.0),
                                             );
-                                        }
-                                    });
-                                ui.end_row();
-                                if server.server_type == ServerType::WebRtc {
-                                    ui.label("WHIP URL");
-                                    ui.add(
-                                        TextEdit::singleline(&mut server.whip_url)
-                                            .hint_text("https://host/whip/endpoint")
-                                            .desired_width(300.0),
-                                    );
-                                    ui.end_row();
-                                    ui.label("ICE server");
-                                    ui.add(
-                                        TextEdit::singleline(&mut server.ice_server)
-                                            .hint_text("stun:stun.l.google.com:19302")
-                                            .desired_width(300.0),
-                                    );
-                                    ui.end_row();
-                                    ui.label("Bearer token");
-                                    ui.add(
-                                        TextEdit::singleline(&mut server.bearer_token)
-                                            .password(hide_password)
-                                            .desired_width(300.0),
-                                    );
-                                    ui.end_row();
-                                    ui.label("");
-                                    ui.label(
+                                            ui.end_row();
+                                            ui.label("ICE server");
+                                            ui.add(
+                                                TextEdit::singleline(&mut server.ice_server)
+                                                    .hint_text("stun:stun.l.google.com:19302")
+                                                    .desired_width(300.0),
+                                            );
+                                            ui.end_row();
+                                            ui.label("Bearer token");
+                                            ui.add(
+                                                TextEdit::singleline(&mut server.bearer_token)
+                                                    .password(hide_password)
+                                                    .desired_width(300.0),
+                                            );
+                                            ui.end_row();
+                                            ui.label("");
+                                            ui.label(
                                         RichText::new(
                                             "WebRTC (WHIP) sends Opus audio. Use an Opus encoder.",
                                         )
                                         .size(11.0)
-                                        .color(self.palette.muted),
+                                        .color(palette.muted),
                                     );
-                                    ui.end_row();
-                                    ui.label("Certificate");
-                                    let trusted = server.trusted_certificate;
-                                    ui.horizontal(|ui| {
-                                        ui.label(if trusted {
-                                            RichText::new("Trusted").color(self.palette.success)
-                                        } else {
-                                            RichText::new("Not trusted").color(self.palette.muted)
-                                        });
-                                        if ui
-                                            .button(if trusted {
-                                                "Revoke trust"
-                                            } else {
-                                                "Trust certificate"
-                                            })
-                                            .clicked()
-                                        {
-                                            trust_toggle = Some((server.id, !trusted));
-                                        }
-                                    });
-                                    ui.end_row();
-                                } else {
-                                    ui.label("Server address");
-                                    ui.add(
-                                        TextEdit::singleline(&mut server.address)
-                                            .desired_width(300.0),
-                                    );
-                                    ui.end_row();
-                                    ui.label("Port");
-                                    ui.add(DragValue::new(&mut server.port).range(1..=65535));
-                                    ui.end_row();
-                                    ui.label("Username");
-                                    ui.add(
-                                        TextEdit::singleline(&mut server.username)
-                                            .desired_width(300.0),
-                                    );
-                                    ui.end_row();
-                                    ui.label("Password");
-                                    ui.add(
-                                        TextEdit::singleline(&mut server.password)
-                                            .password(hide_password)
-                                            .hint_text(
-                                                if server.server_type == ServerType::Shoutcast {
-                                                    "password or user:password:#streamid"
+                                            ui.end_row();
+                                            ui.label("Certificate");
+                                            let trusted = server.trusted_certificate;
+                                            ui.horizontal(|ui| {
+                                                ui.label(if trusted {
+                                                    RichText::new("Trusted").color(palette.success)
                                                 } else {
-                                                    "source password"
-                                                },
-                                            )
-                                            .desired_width(300.0),
-                                    );
-                                    ui.end_row();
-                                    ui.label("Mountpoint");
-                                    ui.add(
-                                        TextEdit::singleline(&mut server.mountpoint)
-                                            .desired_width(300.0),
-                                    );
-                                    ui.end_row();
-                                    ui.label("Encryption");
-                                    ui.checkbox(&mut server.encryption, "Use SSL/TLS");
-                                    ui.end_row();
-                                    ui.label("Legacy Icecast");
-                                    ui.checkbox(
-                                        &mut server.legacy_icecast,
-                                        "Use SOURCE method (Icecast < 2.4)",
-                                    );
-                                    ui.end_row();
-                                    ui.label("Inline metadata");
-                                    ui.checkbox(
-                                        &mut server.inline_metadata,
-                                        "Send metadata in-stream (ICY, 8192 bytes)",
-                                    );
-                                    ui.end_row();
-                                    ui.label("Certificate");
-                                    let trusted = server.trusted_certificate;
-                                    ui.horizontal(|ui| {
-                                        ui.label(if trusted {
-                                            RichText::new("Trusted").color(self.palette.success)
+                                                    RichText::new("Not trusted")
+                                                        .color(palette.muted)
+                                                });
+                                                if ui
+                                                    .button(if trusted {
+                                                        "Revoke trust"
+                                                    } else {
+                                                        "Trust certificate"
+                                                    })
+                                                    .clicked()
+                                                {
+                                                    trust_toggle = Some((server.id, !trusted));
+                                                }
+                                            });
+                                            ui.end_row();
                                         } else {
-                                            RichText::new("Not trusted").color(self.palette.muted)
-                                        });
-                                        if ui
-                                            .button(if trusted {
-                                                "Revoke trust"
-                                            } else {
-                                                "Trust certificate"
-                                            })
-                                            .clicked()
-                                        {
-                                            trust_toggle = Some((server.id, !trusted));
+                                            ui.label("Server address");
+                                            ui.add(
+                                                TextEdit::singleline(&mut server.address)
+                                                    .desired_width(300.0),
+                                            );
+                                            ui.end_row();
+                                            ui.label("Port");
+                                            ui.add(
+                                                DragValue::new(&mut server.port).range(1..=65535),
+                                            );
+                                            ui.end_row();
+                                            ui.label("Username");
+                                            ui.add(
+                                                TextEdit::singleline(&mut server.username)
+                                                    .desired_width(300.0),
+                                            );
+                                            ui.end_row();
+                                            ui.label("Password");
+                                            ui.add(
+                                                TextEdit::singleline(&mut server.password)
+                                                    .password(hide_password)
+                                                    .hint_text(
+                                                        if server.server_type
+                                                            == ServerType::Shoutcast
+                                                        {
+                                                            "password or user:password:#streamid"
+                                                        } else {
+                                                            "source password"
+                                                        },
+                                                    )
+                                                    .desired_width(300.0),
+                                            );
+                                            ui.end_row();
+                                            ui.label("Mountpoint");
+                                            ui.add(
+                                                TextEdit::singleline(&mut server.mountpoint)
+                                                    .desired_width(300.0),
+                                            );
+                                            ui.end_row();
+                                            ui.label("Encryption");
+                                            ui.checkbox(&mut server.encryption, "Use SSL/TLS");
+                                            ui.end_row();
+                                            ui.label("Legacy Icecast");
+                                            ui.checkbox(
+                                                &mut server.legacy_icecast,
+                                                "Use SOURCE method (Icecast < 2.4)",
+                                            );
+                                            ui.end_row();
+                                            ui.label("Inline metadata");
+                                            ui.checkbox(
+                                                &mut server.inline_metadata,
+                                                "Send metadata in-stream (ICY, 8192 bytes)",
+                                            );
+                                            ui.end_row();
+                                            ui.label("Certificate");
+                                            let trusted = server.trusted_certificate;
+                                            ui.horizontal(|ui| {
+                                                ui.label(if trusted {
+                                                    RichText::new("Trusted").color(palette.success)
+                                                } else {
+                                                    RichText::new("Not trusted")
+                                                        .color(palette.muted)
+                                                });
+                                                if ui
+                                                    .button(if trusted {
+                                                        "Revoke trust"
+                                                    } else {
+                                                        "Trust certificate"
+                                                    })
+                                                    .clicked()
+                                                {
+                                                    trust_toggle = Some((server.id, !trusted));
+                                                }
+                                            });
+                                            ui.end_row();
                                         }
+                                        ui.label("Station info");
+                                        ui.label(
+                                            RichText::new("Supports %N and date placeholders")
+                                                .size(11.0)
+                                                .color(palette.muted),
+                                        );
+                                        ui.end_row();
+                                        ui.label("Name");
+                                        ui.add(
+                                            TextEdit::singleline(&mut server.station_name)
+                                                .desired_width(300.0),
+                                        );
+                                        ui.end_row();
+                                        ui.label("Description");
+                                        ui.add(
+                                            TextEdit::singleline(&mut server.description)
+                                                .desired_width(300.0),
+                                        );
+                                        ui.end_row();
+                                        ui.label("Genre");
+                                        ui.add(
+                                            TextEdit::singleline(&mut server.genre)
+                                                .desired_width(300.0),
+                                        );
+                                        ui.end_row();
+                                        ui.label("URL");
+                                        ui.add(
+                                            TextEdit::singleline(&mut server.url)
+                                                .desired_width(300.0),
+                                        );
+                                        ui.end_row();
+                                        ui.label("Public");
+                                        ui.checkbox(&mut server.public, "List in public directory");
+                                        ui.end_row();
+                                        ui.label("Variables");
+                                        ui.checkbox(
+                                            &mut server.expand_variables,
+                                            "Expand variables in station infos",
+                                        );
+                                        ui.end_row();
+                                        ui.label("Listener URL");
+                                        ui.add(
+                                            TextEdit::singleline(&mut server.listeners_url)
+                                                .hint_text("/status-json.xsl or /7.html")
+                                                .desired_width(300.0),
+                                        );
+                                        ui.end_row();
+                                        ui.label("Listener mount");
+                                        ui.add(
+                                            TextEdit::singleline(&mut server.listeners_mountpoint)
+                                                .hint_text("mountpoint for Icecast JSON")
+                                                .desired_width(300.0),
+                                        );
+                                        ui.end_row();
                                     });
-                                    ui.end_row();
-                                }
-                                ui.label("Station info");
-                                ui.label(
-                                    RichText::new("Supports %N and date placeholders")
-                                        .size(11.0)
-                                        .color(self.palette.muted),
-                                );
-                                ui.end_row();
-                                ui.label("Name");
-                                ui.add(
-                                    TextEdit::singleline(&mut server.station_name)
-                                        .desired_width(300.0),
-                                );
-                                ui.end_row();
-                                ui.label("Description");
-                                ui.add(
-                                    TextEdit::singleline(&mut server.description)
-                                        .desired_width(300.0),
-                                );
-                                ui.end_row();
-                                ui.label("Genre");
-                                ui.add(
-                                    TextEdit::singleline(&mut server.genre).desired_width(300.0),
-                                );
-                                ui.end_row();
-                                ui.label("URL");
-                                ui.add(TextEdit::singleline(&mut server.url).desired_width(300.0));
-                                ui.end_row();
-                                ui.label("Public");
-                                ui.checkbox(&mut server.public, "List in public directory");
-                                ui.end_row();
-                                ui.label("Variables");
-                                ui.checkbox(
-                                    &mut server.expand_variables,
-                                    "Expand variables in station infos",
-                                );
-                                ui.end_row();
-                                ui.label("Listener URL");
-                                ui.add(
-                                    TextEdit::singleline(&mut server.listeners_url)
-                                        .hint_text("/status-json.xsl or /7.html")
-                                        .desired_width(300.0),
-                                );
-                                ui.end_row();
-                                ui.label("Listener mount");
-                                ui.add(
-                                    TextEdit::singleline(&mut server.listeners_mountpoint)
-                                        .hint_text("mountpoint for Icecast JSON")
-                                        .desired_width(300.0),
-                                );
-                                ui.end_row();
                             });
                         ui.separator();
                         ui.horizontal(|ui| {
-                            if ui.button("Test connection").clicked() {
-                                test = Some(self.selected_server);
-                            }
-                            if !self.server_test_message.is_empty() {
-                                ui.label(
-                                    RichText::new(&self.server_test_message)
-                                        .size(12.0)
-                                        .color(self.palette.muted),
-                                );
-                            }
-                        });
-                        ui.horizontal(|ui| {
-                            if button_with_icon(ui, None, "Save", ButtonKind::Primary, self.palette)
+                            if button_with_icon(ui, None, "Save", ButtonKind::Primary, palette)
                                 .clicked()
                             {
                                 commit = true;
                             }
                             if ui.button("Cancel").clicked() {
                                 cancel = true;
+                            }
+                            ui.separator();
+                            if ui.button("Test connection").clicked() {
+                                test = Some(selected_server);
+                            }
+                            if !self.server_test_message.is_empty() {
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(&self.server_test_message)
+                                            .size(11.5)
+                                            .color(palette.muted),
+                                    )
+                                    .truncate(),
+                                );
                             }
                         });
                     });
