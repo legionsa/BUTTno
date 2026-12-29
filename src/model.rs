@@ -191,6 +191,7 @@ pub struct Station {
     pub name: String,
     pub server_id: u64,
     pub encoder_id: u64,
+    pub enabled: bool,
 }
 
 impl Default for Station {
@@ -200,6 +201,7 @@ impl Default for Station {
             name: "Station #1".into(),
             server_id: 1,
             encoder_id: 1,
+            enabled: true,
         }
     }
 }
@@ -280,6 +282,7 @@ pub struct StreamSettings {
     pub stop_on_silence: bool,
     pub start_signal_s: f32,
     pub stop_silence_s: f32,
+    pub confirm_disconnect: bool,
     pub show_listeners: bool,
     pub listener_refresh_s: u32,
     pub reconnect_delay_s: f32,
@@ -302,6 +305,7 @@ impl Default for StreamSettings {
             stop_on_silence: false,
             start_signal_s: 2.0,
             stop_silence_s: 5.0,
+            confirm_disconnect: true,
             show_listeners: true,
             listener_refresh_s: 3,
             reconnect_delay_s: 1.0,
@@ -1052,12 +1056,14 @@ impl Default for Config {
                     name: "Station #1".into(),
                     server_id: 1,
                     encoder_id: 2,
+                    enabled: true,
                 },
                 Station {
                     id: 2,
                     name: "Station #2".into(),
                     server_id: 2,
                     encoder_id: 1,
+                    enabled: true,
                 },
             ],
             current_song: String::new(),
@@ -1404,6 +1410,16 @@ mod tests {
         assert!(!config.recording.auto_start_launch);
         assert!(!config.recording.auto_stop_disconnected);
         assert!(!config.recording.start_on_signal);
+    }
+
+    #[test]
+    fn legacy_stations_default_to_enabled() {
+        let config: Config = serde_json::from_str(
+            r#"{"stations":[{"id":1,"name":"Legacy","server_id":1,"encoder_id":1}]}"#,
+        )
+        .expect("legacy station");
+        assert!(config.stations[0].enabled);
+        assert!(config.stream.confirm_disconnect);
     }
 
     #[test]

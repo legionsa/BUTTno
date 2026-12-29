@@ -1,19 +1,19 @@
 {
-  "version": "0.3.2",
+  "version": "0.3.3",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.2: auto recording is now opt-in through a master Auto recording toggle that is off by default (existing configs are migrated to off), plus the glassmorphic app icon, scrollable Server Manager with fixed Save footer, prefilled server defaults remembered after save, hardcoded GitHub manifest, verified 5-minute broadcast delay, Liquidsoap mountpoint guidance, atomic config backups, hardened recording and WHIP cleanup, overflow-safe station errors, BUTT 1.47 feature set, and Windows x64 build.",
+  "notes": "BUTTno 0.3.3: station enable/disable checkboxes with Connect All and Disconnect All respecting enabled stations, global Cmd/Ctrl+Shift+C/D/R/S shortcuts with confirmation dialogs and Help documentation, success/failure toast notifications, docked Settings Save and Cancel footer, auto recording opt-in toggle off by default, glassmorphic app icon, 5-minute broadcast delay, Liquidsoap mountpoint guidance, atomic config backups, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.2.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2.dmg",
-      "sha256": "96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14",
-      "size": 11879424
+      "name": "BUTTno-0.3.3.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3.dmg",
+      "sha256": "36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808",
+      "size": 11881984
     },
     "windows": {
-      "name": "BUTTno-0.3.2-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2-windows-x64.exe",
-      "sha256": "14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8",
-      "size": 27750400
+      "name": "BUTTno-0.3.3-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3-windows-x64.exe",
+      "sha256": "93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5",
+      "size": 27768320
     }
   }
 }

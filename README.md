@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.2-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.3-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -21,23 +21,23 @@ BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not i
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.2.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.2.dmg) | 11,879,424 bytes (11 MB) | `96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14` |
-| Windows x64 | [BUTTno-0.3.2-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.2-windows-x64.exe) | 27,750,400 bytes (26 MB) | `14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8` |
+| macOS Apple Silicon | [BUTTno-0.3.3.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3.dmg) | 11,881,984 bytes (11 MB) | `36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808` |
+| Windows x64 | [BUTTno-0.3.3-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3-windows-x64.exe) | 27,768,320 bytes (26 MB) | `93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.2.dmg`
-- `dist/BUTTno-0.3.2-windows-x64.exe`
+- `dist/BUTTno-0.3.3.dmg`
+- `dist/BUTTno-0.3.3-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14  BUTTno-0.3.2.dmg
-14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8  BUTTno-0.3.2-windows-x64.exe
+36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808  BUTTno-0.3.3.dmg
+93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5  BUTTno-0.3.3-windows-x64.exe
 ```
 
 macOS:
@@ -49,12 +49,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.2-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.3-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.2 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.3 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -85,21 +85,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.2",
+  "version": "0.3.3",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.2.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2.dmg",
-      "sha256": "96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14",
-      "size": 11879424
+      "name": "BUTTno-0.3.3.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3.dmg",
+      "sha256": "36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808",
+      "size": 11881984
     },
     "windows": {
-      "name": "BUTTno-0.3.2-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2-windows-x64.exe",
-      "sha256": "14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8",
-      "size": 27750400
+      "name": "BUTTno-0.3.3-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3-windows-x64.exe",
+      "sha256": "93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5",
+      "size": 27768320
     }
   }
 }
@@ -129,6 +129,9 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 
 ## Implemented
 
+- **Stations**: enable/disable checkbox per station in the main list and Station Manager; disabled stations are disconnected, ignored by Connect All and Disconnect All, and cannot be connected manually.
+- **Feedback**: success and failure toasts for station connections, recording, metadata, delay actions, settings save/cancel, update checks and downloads, plus the status bar log.
+- **Keyboard shortcuts**: Cmd/Ctrl+Shift+C connects all enabled stations, Cmd/Ctrl+Shift+D disconnects all (with confirmation), Cmd/Ctrl+Shift+R starts recording, Cmd/Ctrl+Shift+S stops recording (with confirmation). Confirmation options are in Settings > Stream and Settings > Record; shortcuts are listed in the BUTTno Help window.
 - **Main window**: full-height sidebar navigation with Hugeicons, dot-matrix display with cycleable online time, data sent, recording time, data recorded and On Air state, functional Stream/Record VU meter tabs (solid/gradient), gain slider (-24..+24 dB, double-click reset, right-click numeric entry, disable option), broadcast delay controls with Seconds/Minutes dropdown, and flat station, song-source and recording panes.
 - **Interface**: Server Manager form scrolls with a fixed Save and Cancel footer so every field and action stays reachable. macOS 27 Golden Gate layout principles (full-height sidebar, flat content plane, hairline dividers, restrained Liquid Glass style on transient windows, SF Pro and SF Mono typography, dark and light appearances, accessible contrast). All icons are Hugeicons Stroke Rounded SVGs under the MIT license (see `assets/icons/LICENSE.md`).
 - **App icon**: original glassmorphic squircle icon with violet broadcast waves, a glossy purple sphere, and a diagonal frosted glass capsule, stored as `assets/icon.png`, `assets/BUTTno.icns`, `assets/icon.iconset`, and `assets/BUTTno.ico`.
@@ -140,6 +143,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 - **Recording**: all codecs above, filename variables (`%N`, `%i`, and the full date/time table), collision handling, split every N minutes, sync-split to full hour, Split Now, automatic recording of launch, connecting, connected, disconnect, and signal/silence triggers (master Auto recording toggle, off by default), confirm-stop shortcut, overwrite, and automatic deletion of old recordings.
 - **DSP**: 10-band EQ (Q=2, -15..+15 dB), dynamic compressor with aggressive mode, limiter, independent Stream/Rec routing, master gain.
 - **MIDI**: CC and Note On assignments for all BUTT commands, channel (0 = all), CC/note number, learn, absolute, soft takeover, and relative modes, activity indicator.
+- **Settings window**: Save and Cancel are docked in a fixed footer at the bottom of the window.
 - **GUI settings**: display color with automatic contrast adjustment, VU mode, always-show VU tabs, 25-300% scaling, attached settings window, always-on-top, remembered window position/size, hidden log on startup, 5-second display cycling, start minimized, disabled gain control, show listeners, list update rate, confirm before quitting.
 - **Updates**: Settings > Updates page with startup check, release notes, download, SHA-256 verification, and open installer from the hardcoded GitHub manifest.
 - **Network control**: command server on port 1256 (TCP or UDP, local or remote with `-A`, disable with `-x`), binary protocol compatible with the upstream `butt-client` and `butt` CLI, plus text commands `-C` and `-D` for delay control.
@@ -213,6 +217,7 @@ cargo test
 4. Edit **Now Playing** and press **Update** (or Enter), or configure automatic song sources in **Settings > Song update**.
 5. Use **Record** to record; choose the recording encoder and filename pattern in **Settings > Record**. **Folder** opens the destination.
 6. For accident protection, enable **Broadcast delay** on the main window and use **CUT** if needed.
+7. Use the station checkboxes to choose which stations Connect All and Disconnect All control. Keyboard shortcuts Cmd/Ctrl+Shift+C, D, R and S are listed in the app Help window.
 7. Check **Settings > Updates** for new releases and verified downloads.
 
 ## Configuration

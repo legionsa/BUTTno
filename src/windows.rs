@@ -170,6 +170,39 @@ impl ButtApp {
                 self.show_confirm_stop = false;
             }
         }
+        if self.show_confirm_disconnect {
+            let mut confirm = false;
+            let mut cancel = false;
+            egui::Window::new("Disconnect all stations?")
+                .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    ui.label("Disconnect all enabled stations from their servers?");
+                    ui.horizontal(|ui| {
+                        if button_with_icon(
+                            ui,
+                            None,
+                            "Disconnect all",
+                            ButtonKind::Destructive,
+                            self.palette,
+                        )
+                        .clicked()
+                        {
+                            confirm = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+            if confirm {
+                self.show_confirm_disconnect = false;
+                self.disconnect_all();
+            } else if cancel {
+                self.show_confirm_disconnect = false;
+            }
+        }
         if self.show_confirm_quit {
             let mut quit = false;
             let mut cancel = false;
@@ -209,6 +242,16 @@ impl ButtApp {
                 .default_size([520.0, 420.0])
                 .show(ctx, |ui| {
                     ScrollArea::vertical().show(ui, |ui| {
+                        ui.heading("Keyboard shortcuts");
+                        ui.label(
+                            "Cmd/Ctrl+Shift+C: connect all enabled stations. Cmd/Ctrl+Shift+D: disconnect all enabled stations (asks for confirmation). Cmd/Ctrl+Shift+R: start recording. Cmd/Ctrl+Shift+S: stop recording (asks for confirmation).",
+                        );
+                        ui.separator();
+                        ui.heading("Stations");
+                        ui.label(
+                            "Use each station checkbox in the Stations list or Station Manager to enable or disable it. Disabled stations are ignored by Connect All and Disconnect All and are disconnected when disabled.",
+                        );
+                        ui.separator();
                         ui.heading("Broadcast delay (safety buffer)");
                         ui.label(
                             "Enable Broadcast delay in the main window to delay the outgoing stream. If something goes wrong, press CUT (or send -C via the command server) to discard the buffered seconds and silence the stream while the buffer refills. Go live bypasses the delay immediately; Re-arm starts a fresh delayed window; Mute silences the stream output.",
@@ -240,53 +283,18 @@ impl ButtApp {
         let mut cancel = false;
         let mut window = egui::Window::new("Settings")
             .open(&mut open)
-            .default_size([900.0, 455.0])
-            .min_width(840.0);
+            .default_size([900.0, 540.0])
+            .min_width(840.0)
+            .min_height(420.0);
         if self.config.misc.attach_settings {
             window = window.anchor(Align2::RIGHT_TOP, [-8.0, 80.0]);
         }
         window.show(ctx, |ui| {
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(158.0);
-                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
-                    for page in SettingsPage::ALL {
-                        if list_row(ui, page.label(), self.settings_page == page, self.palette)
-                            .clicked()
-                        {
-                            self.settings_page = page;
-                        }
-                    }
-                });
-                let (separator_rect, _) =
-                    ui.allocate_exact_size(Vec2::new(1.0, 404.0), egui::Sense::hover());
-                ui.painter().vline(
-                    separator_rect.center().x,
-                    separator_rect.y_range(),
-                    egui::Stroke::new(1.0_f32, self.palette.separator),
-                );
-                ui.vertical(|ui| {
-                    ui.set_min_width(650.0);
-                    ScrollArea::vertical()
-                        .max_height(285.0)
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| match self.settings_page {
-                            SettingsPage::Audio => self.settings_audio(ui),
-                            SettingsPage::Stream => self.settings_stream(ui),
-                            SettingsPage::Record => self.settings_record(ui),
-                            SettingsPage::SongUpdate => self.settings_song_update(ui),
-                            SettingsPage::SongProtocol => self.settings_song_protocol(ui),
-                            SettingsPage::AudioPlayer => self.settings_player(ui),
-                            SettingsPage::NetworkControl => self.settings_network(ui),
-                            SettingsPage::MidiControl => self.settings_midi(ui),
-                            SettingsPage::Tls => self.settings_tls(ui),
-                            SettingsPage::Notifications => self.settings_notifications(ui),
-                            SettingsPage::Security => self.settings_security(ui),
-                            SettingsPage::Misc => self.settings_misc(ui),
-                            SettingsPage::Updates => self.settings_update(ui),
-                            SettingsPage::ButtLink => self.settings_butt_link(ui),
-                        });
-                    ui.separator();
+            egui::TopBottomPanel::bottom("settings-footer")
+                .resizable(false)
+                .exact_height(40.0)
+                .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 8)))
+                .show_inside(ui, |ui| {
                     ui.horizontal(|ui| {
                         if button_with_icon(ui, None, "Save", ButtonKind::Primary, self.palette)
                             .clicked()
@@ -305,7 +313,42 @@ impl ButtApp {
                         });
                     });
                 });
-            });
+            egui::SidePanel::left("settings-navigation")
+                .resizable(false)
+                .exact_width(160.0)
+                .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 0)))
+                .show_inside(ui, |ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 3.0);
+                    for page in SettingsPage::ALL {
+                        if list_row(ui, page.label(), self.settings_page == page, self.palette)
+                            .clicked()
+                        {
+                            self.settings_page = page;
+                        }
+                    }
+                });
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 0)))
+                .show_inside(ui, |ui| {
+                    ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| match self.settings_page {
+                            SettingsPage::Audio => self.settings_audio(ui),
+                            SettingsPage::Stream => self.settings_stream(ui),
+                            SettingsPage::Record => self.settings_record(ui),
+                            SettingsPage::SongUpdate => self.settings_song_update(ui),
+                            SettingsPage::SongProtocol => self.settings_song_protocol(ui),
+                            SettingsPage::AudioPlayer => self.settings_player(ui),
+                            SettingsPage::NetworkControl => self.settings_network(ui),
+                            SettingsPage::MidiControl => self.settings_midi(ui),
+                            SettingsPage::Tls => self.settings_tls(ui),
+                            SettingsPage::Notifications => self.settings_notifications(ui),
+                            SettingsPage::Security => self.settings_security(ui),
+                            SettingsPage::Misc => self.settings_misc(ui),
+                            SettingsPage::Updates => self.settings_update(ui),
+                            SettingsPage::ButtLink => self.settings_butt_link(ui),
+                        });
+                });
         });
         self.show_settings = open;
         if commit {
@@ -553,6 +596,10 @@ impl ButtApp {
         let s = &mut self.config.stream;
         section_heading(ui, "Streaming", palette);
         ui.checkbox(&mut s.auto_start, "Start streaming when BUTTno starts");
+        ui.checkbox(
+            &mut s.confirm_disconnect,
+            "Ask before disconnecting all stations with the shortcut",
+        );
         ui.horizontal(|ui| {
             ui.checkbox(
                 &mut s.start_on_signal,
@@ -750,7 +797,7 @@ impl ButtApp {
             }
             ui.checkbox(
                 &mut record.confirm_stop_shortcut,
-                "Confirm stop with keyboard shortcut",
+                "Ask before stopping recording with the shortcut",
             );
         });
         section_heading(ui, "Automatic recording", palette);
@@ -1526,6 +1573,7 @@ impl ButtApp {
                                         TextEdit::singleline(&mut station.name)
                                             .desired_width(260.0),
                                     );
+                                    ui.checkbox(&mut station.enabled, "Enabled");
                                 });
                                 ui.horizontal(|ui| {
                                     ui.label("Server");
@@ -2003,14 +2051,11 @@ impl ButtApp {
                 } else {
                     engine::test_connection(&server).await
                 };
-                let message = match result {
-                    Ok(()) => format!("Connection to {} succeeded", server.address),
-                    Err(error) => format!("Connection failed: {error:#}"),
+                let (message, error) = match result {
+                    Ok(()) => (format!("Connection to {} succeeded", server.address), false),
+                    Err(error) => (format!("Connection failed: {error:#}"), true),
                 };
-                let _ = events.send(crate::engine::EngineEvent::Status {
-                    message,
-                    error: false,
-                });
+                let _ = events.send(crate::engine::EngineEvent::Status { message, error });
             });
         }
         if commit {

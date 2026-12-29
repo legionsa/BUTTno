@@ -1841,6 +1841,7 @@ mod tests {
                 name: "test".into(),
                 server_id: 1,
                 encoder_id: 1,
+                enabled: true,
             },
             server: ServerConfig {
                 id: 1,

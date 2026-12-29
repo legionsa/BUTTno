@@ -50,6 +50,13 @@ impl Default for StationRuntime {
 }
 
 #[derive(Clone, Debug)]
+struct Toast {
+    message: String,
+    error: bool,
+    created: Instant,
+}
+
+#[derive(Clone, Debug)]
 pub(crate) struct Track {
     pub(crate) path: PathBuf,
     pub(crate) title: String,
@@ -205,6 +212,7 @@ pub struct ButtApp {
     display_cycle_at: Instant,
     pub(crate) gain_editing: bool,
     pub(crate) show_confirm_stop: bool,
+    pub(crate) show_confirm_disconnect: bool,
     pub(crate) show_confirm_quit: bool,
     pub(crate) quit_requested: bool,
     pub(crate) locked: bool,
@@ -218,6 +226,7 @@ pub struct ButtApp {
     pub(crate) vu_tab: u8,
     pub(crate) log: VecDeque<String>,
     pub(crate) show_log: bool,
+    toasts: Vec<Toast>,
     last_window_save: Instant,
     last_window_state: Option<[f32; 4]>,
     pub(crate) update_manifest: Option<crate::update::UpdateManifest>,
@@ -367,6 +376,7 @@ impl ButtApp {
             display_cycle_at: Instant::now(),
             gain_editing: false,
             show_confirm_stop: false,
+            show_confirm_disconnect: false,
             show_confirm_quit: false,
             quit_requested: false,
             locked,
@@ -380,6 +390,7 @@ impl ButtApp {
             vu_tab: 0,
             log: VecDeque::new(),
             show_log,
+            toasts: Vec::new(),
             last_window_save: Instant::now(),
             last_window_state: None,
             update_manifest: None,
@@ -496,10 +507,35 @@ impl ButtApp {
         self.config.audio.input_1_id = audio::input_device_id(&self.config.audio.input_1);
         self.config.audio.input_2_id = audio::input_device_id(&self.config.audio.input_2);
         self.config_backup = None;
+        let disabled_ids: Vec<u64> = self
+            .config
+            .stations
+            .iter()
+            .filter(|station| !station.enabled)
+            .filter(|station| {
+                self.station_handles.contains_key(&station.id)
+                    || self
+                        .station_runtime
+                        .get(&station.id)
+                        .is_some_and(|runtime| {
+                            matches!(
+                                runtime.state,
+                                ConnectionState::Connected | ConnectionState::Connecting
+                            )
+                        })
+            })
+            .map(|station| station.id)
+            .collect();
+        for id in disabled_ids {
+            self.disconnect_station_core(id);
+        }
         if let Err(error) = self.config.save() {
-            self.set_status(format!("Could not save settings: {error}"), true);
+            let message = format!("Could not save settings: {error}");
+            self.set_status(message.clone(), true);
+            self.show_toast(message, true);
         } else {
             self.set_status("Settings saved", false);
+            self.show_toast("Settings saved", false);
         }
         self.sync_station_runtime();
         self.sync_audio();
@@ -522,6 +558,7 @@ impl ButtApp {
         self.sync_audio();
         self.ensure_control_server();
         self.sync_midi();
+        self.show_toast("Changes discarded", false);
     }
 
     pub(crate) fn sync_audio(&mut self) {
@@ -625,6 +662,77 @@ impl ButtApp {
         }
     }
 
+    pub(crate) fn show_toast(&mut self, message: impl Into<String>, error: bool) {
+        let message = message.into();
+        if let Some(existing) = self
+            .toasts
+            .iter_mut()
+            .find(|toast| toast.message == message)
+        {
+            existing.created = Instant::now();
+            existing.error = error;
+            return;
+        }
+        self.toasts.push(Toast {
+            message,
+            error,
+            created: Instant::now(),
+        });
+        while self.toasts.len() > 4 {
+            self.toasts.remove(0);
+        }
+    }
+
+    fn draw_toasts(&mut self, ctx: &egui::Context) {
+        let now = Instant::now();
+        self.toasts.retain(|toast| {
+            now.duration_since(toast.created)
+                < if toast.error {
+                    Duration::from_secs(7)
+                } else {
+                    Duration::from_secs(4)
+                }
+        });
+        if self.toasts.is_empty() {
+            return;
+        }
+        let palette = self.palette;
+        egui::Area::new(egui::Id::new("buttno-toasts"))
+            .order(egui::Order::Foreground)
+            .anchor(Align2::RIGHT_BOTTOM, Vec2::new(-16.0, -38.0))
+            .show(ctx, |ui| {
+                ui.set_max_width(380.0);
+                ui.vertical(|ui| {
+                    for toast in &self.toasts {
+                        let border = if toast.error {
+                            palette.danger
+                        } else {
+                            palette.success
+                        };
+                        let text_color = if toast.error {
+                            palette.danger
+                        } else {
+                            palette.text
+                        };
+                        egui::Frame::new()
+                            .fill(palette.panel)
+                            .stroke(Stroke::new(1.0_f32, border))
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(Margin::symmetric(12, 9))
+                            .show(ui, |ui| {
+                                ui.set_max_width(360.0);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(&toast.message).size(12.0).color(text_color),
+                                    )
+                                    .wrap(),
+                                );
+                            });
+                    }
+                });
+            });
+    }
+
     fn notify(&self, title: &str, message: &str, allowed: bool) {
         if !allowed {
             return;
@@ -676,6 +784,7 @@ impl ButtApp {
                     runtime.message = message.clone();
                     runtime.connected_at = Some(Instant::now());
                     self.set_status(message.clone(), false);
+                    self.show_toast(message.clone(), false);
                     let notify = self.config.notifications.connect;
                     self.notify("BUTTno", &message, notify);
                     self.send_station_metadata(id);
@@ -686,6 +795,7 @@ impl ButtApp {
                     runtime.message = "Disconnected".into();
                     runtime.connected_at = None;
                     runtime.listeners = 0;
+                    self.show_toast("Disconnected from server", true);
                     let notify = self.config.notifications.disconnect;
                     self.notify("BUTTno", "Disconnected from server", notify);
                 }
@@ -695,11 +805,13 @@ impl ButtApp {
                     runtime.message = message.clone();
                     runtime.connected_at = None;
                     self.set_status(message.clone(), true);
+                    self.show_toast(message.clone(), true);
                     let notify = self.config.notifications.errors;
                     self.notify("BUTTno connection error", &message, notify);
                 }
                 EngineEvent::CertificateError { server_id, message } => {
                     self.certificate_prompt = Some((server_id, message));
+                    self.show_toast("TLS certificate requires trust confirmation", true);
                 }
                 EngineEvent::RecordingStarted { path } => {
                     self.recording_path = Some(path.clone());
@@ -708,12 +820,18 @@ impl ButtApp {
                         self.recording_started = Some(Instant::now());
                     }
                     self.set_status(format!("Recording to {}", path.display()), false);
+                    self.show_toast("Recording started", false);
                     let notify = self.config.notifications.recording;
                     self.notify("BUTTno", "Recording started", notify);
                 }
                 EngineEvent::RecordingSplit { path } => {
                     self.recording_path = Some(path.clone());
                     self.set_status(format!("Recording split to {}", path.display()), false);
+                    let name = path
+                        .file_name()
+                        .and_then(|value| value.to_str())
+                        .unwrap_or("recording");
+                    self.show_toast(format!("Recording split: {name}"), false);
                 }
                 EngineEvent::RecordingStopped { path, error } => {
                     self.recording_error = error.clone();
@@ -721,6 +839,7 @@ impl ButtApp {
                     self.recording_handle = None;
                     if let Some(error) = error {
                         self.set_status(format!("Recording failed: {error}"), true);
+                        self.show_toast(format!("Recording failed: {error}"), true);
                     } else {
                         let target = if path.as_os_str().is_empty() {
                             self.recording_path.clone().unwrap_or_default()
@@ -728,6 +847,11 @@ impl ButtApp {
                             path
                         };
                         self.set_status(format!("Saved recording to {}", target.display()), false);
+                        let name = target
+                            .file_name()
+                            .and_then(|value| value.to_str())
+                            .unwrap_or("recording");
+                        self.show_toast(format!("Recording saved: {name}"), false);
                         let notify = self.config.notifications.recording;
                         self.notify("BUTTno", "Recording saved", notify);
                     }
@@ -758,7 +882,12 @@ impl ButtApp {
                     self.set_status(from_status, false);
                 }
                 EngineEvent::Status { message, error } => {
-                    self.set_status(message, error);
+                    self.set_status(message.clone(), error);
+                    if error {
+                        self.show_toast(message, true);
+                    } else if message.starts_with("Connection") {
+                        self.show_toast(message, false);
+                    }
                 }
                 EngineEvent::UpdateChecked { manifest, error } => {
                     self.update_checking = false;
@@ -767,6 +896,7 @@ impl ButtApp {
                         self.update_error = true;
                         if self.update_check_manual {
                             self.set_status(self.update_status.clone(), true);
+                            self.show_toast(self.update_status.clone(), true);
                         }
                     } else if let Some(manifest) = manifest {
                         let newer = crate::update::is_newer(
@@ -789,6 +919,10 @@ impl ButtApp {
                                 format!("Update available: version {}", manifest.version),
                                 false,
                             );
+                            self.show_toast(
+                                format!("Update available: version {}", manifest.version),
+                                false,
+                            );
                         } else {
                             self.update_status = format!(
                                 "You are running the latest version ({}).",
@@ -797,6 +931,7 @@ impl ButtApp {
                             self.update_error = false;
                             if self.update_check_manual {
                                 self.set_status(self.update_status.clone(), false);
+                                self.show_toast(self.update_status.clone(), false);
                             }
                         }
                         self.update_manifest = Some(manifest);
@@ -809,12 +944,14 @@ impl ButtApp {
                         self.update_status = format!("Update download failed: {error}");
                         self.update_error = true;
                         self.set_status(self.update_status.clone(), true);
+                        self.show_toast(self.update_status.clone(), true);
                     } else if let Some(path) = path {
                         self.update_status =
                             format!("Update downloaded and SHA-256 verified: {}", path.display());
                         self.update_error = false;
                         self.update_downloaded = Some(path.clone());
                         self.set_status(format!("Update downloaded to {}", path.display()), false);
+                        self.show_toast("Update downloaded and SHA-256 verified", false);
                     }
                 }
             }
@@ -921,7 +1058,9 @@ impl ButtApp {
 
     pub(crate) fn connect_station(&mut self, id: u64) {
         if self.locked {
-            self.set_status("Unlock BUTTno before connecting", true);
+            let message = "Unlock BUTTno before connecting".to_string();
+            self.set_status(message.clone(), true);
+            self.show_toast(message, true);
             return;
         }
         if self.station_runtime.get(&id).is_some_and(|current| {
@@ -941,12 +1080,22 @@ impl ButtApp {
         else {
             return;
         };
+        if !station.enabled {
+            let message = format!("Station {} is disabled", station.name);
+            self.set_status(message.clone(), true);
+            self.show_toast(message, true);
+            return;
+        }
         let Some(server) = self.config.server(station.server_id).cloned() else {
-            self.set_status("Station has no server configuration", true);
+            let message = format!("Station {} has no server configuration", station.name);
+            self.set_status(message.clone(), true);
+            self.show_toast(message, true);
             return;
         };
         let Some(mut encoder) = self.config.encoder(station.encoder_id).cloned() else {
-            self.set_status("Station has no encoder configuration", true);
+            let message = format!("Station {} has no encoder configuration", station.name);
+            self.set_status(message.clone(), true);
+            self.show_toast(message, true);
             return;
         };
         encoder.channels = if self
@@ -983,15 +1132,40 @@ impl ButtApp {
         self.station_handles.insert(id, handle);
     }
 
-    pub(crate) fn disconnect_station(&mut self, id: u64) {
+    fn station_name(&self, id: u64) -> String {
+        self.config
+            .stations
+            .iter()
+            .find(|station| station.id == id)
+            .map(|station| station.name.clone())
+            .unwrap_or_else(|| format!("Station #{id}"))
+    }
+
+    fn disconnect_station_core(&mut self, id: u64) -> bool {
+        let mut was_active = false;
         if let Some(handle) = self.station_handles.remove(&id) {
             handle.token.cancel();
+            was_active = true;
         }
         let runtime = self.station_runtime.entry(id).or_default();
+        if matches!(
+            runtime.state,
+            ConnectionState::Connected | ConnectionState::Connecting
+        ) {
+            was_active = true;
+        }
         runtime.state = ConnectionState::Disconnected;
         runtime.message = "Disconnected".into();
         runtime.connected_at = None;
         runtime.listeners = 0;
+        was_active
+    }
+
+    pub(crate) fn disconnect_station(&mut self, id: u64) {
+        let name = self.station_name(id);
+        if self.disconnect_station_core(id) {
+            self.show_toast(format!("Disconnected {name}"), false);
+        }
     }
 
     pub(crate) fn connect_all(&mut self) {
@@ -999,8 +1173,13 @@ impl ButtApp {
             .config
             .stations
             .iter()
+            .filter(|station| station.enabled)
             .map(|station| station.id)
             .collect();
+        if ids.is_empty() {
+            self.show_toast("No enabled stations to connect", true);
+            return;
+        }
         for id in ids {
             self.connect_station(id);
         }
@@ -1008,13 +1187,18 @@ impl ButtApp {
 
     pub(crate) fn disconnect_all(&mut self) {
         let ids: Vec<u64> = self
-            .station_handles
-            .keys()
-            .copied()
-            .chain(self.config.stations.iter().map(|station| station.id))
+            .config
+            .stations
+            .iter()
+            .filter(|station| station.enabled)
+            .map(|station| station.id)
             .collect();
+        let mut any = false;
         for id in ids {
-            self.disconnect_station(id);
+            any |= self.disconnect_station_core(id);
+        }
+        if any {
+            self.show_toast("Disconnected all enabled stations", false);
         }
     }
 
@@ -1040,6 +1224,7 @@ impl ButtApp {
         }
         if self.locked {
             self.set_status("Unlock BUTTno before recording", true);
+            self.show_toast("Unlock BUTTno before recording", true);
             return;
         }
         let mut encoder = self
@@ -1085,18 +1270,76 @@ impl ButtApp {
         if let Some(handle) = &self.recording_handle {
             handle.split.notify_one();
             self.set_status("Splitting recording", false);
+            self.show_toast("Splitting recording", false);
+        } else {
+            self.show_toast("Not recording", true);
         }
     }
 
-    fn toggle_record_shortcut(&mut self) {
-        if self.recording_handle.is_some() {
-            if self.config.recording.confirm_stop_shortcut {
-                self.show_confirm_stop = true;
-            } else {
-                self.stop_recording();
-            }
+    pub(crate) fn request_disconnect_all(&mut self) {
+        let active = self.config.stations.iter().any(|station| {
+            station.enabled
+                && self
+                    .station_runtime
+                    .get(&station.id)
+                    .is_some_and(|runtime| {
+                        matches!(
+                            runtime.state,
+                            ConnectionState::Connected | ConnectionState::Connecting
+                        )
+                    })
+        });
+        if !active {
+            self.show_toast("No enabled stations are connected", true);
+            return;
+        }
+        if self.config.stream.confirm_disconnect {
+            self.show_confirm_disconnect = true;
         } else {
-            self.start_recording();
+            self.disconnect_all();
+        }
+    }
+
+    pub(crate) fn request_stop_recording(&mut self) {
+        if !self.is_recording() {
+            self.show_toast("Not recording", true);
+            return;
+        }
+        if self.config.recording.confirm_stop_shortcut {
+            self.show_confirm_stop = true;
+        } else {
+            self.stop_recording();
+        }
+    }
+
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        if self.locked || ctx.wants_keyboard_input() {
+            return;
+        }
+        let (connect_all, disconnect_all, start_recording, stop_recording) = ctx.input(|input| {
+            let base = input.modifiers.command && input.modifiers.shift;
+            (
+                base && input.key_pressed(egui::Key::C),
+                base && input.key_pressed(egui::Key::D),
+                base && input.key_pressed(egui::Key::R),
+                base && input.key_pressed(egui::Key::S),
+            )
+        });
+        if connect_all {
+            self.connect_all();
+        }
+        if disconnect_all {
+            self.request_disconnect_all();
+        }
+        if start_recording {
+            if self.is_recording() {
+                self.show_toast("Recording is already running", true);
+            } else {
+                self.start_recording();
+            }
+        }
+        if stop_recording {
+            self.request_stop_recording();
         }
     }
 
@@ -1104,14 +1347,17 @@ impl ButtApp {
         let song = self.config.current_song.trim().to_string();
         if song.is_empty() {
             self.set_status("Enter a song title before updating metadata", true);
+            self.show_toast("Enter a song title first", true);
             return;
         }
         let connected = self.any_connected();
         self.apply_song_now(song.clone());
         if connected {
             self.set_status(format!("Updating song to: {song}"), false);
+            self.show_toast("Song title updated", false);
         } else {
             self.set_status("Song name updated (not connected to a station)", false);
+            self.show_toast("Song title updated locally", false);
         }
     }
 
@@ -2233,6 +2479,7 @@ impl ButtApp {
             name: format!("Station #{id}"),
             server_id: self.selected_server,
             encoder_id: self.selected_encoder,
+            enabled: true,
         });
         self.selected_station = id;
         self.sync_station_runtime();
@@ -2525,11 +2772,7 @@ impl eframe::App for ButtApp {
                 }
             }
         }
-        if !self.locked
-            && ctx.input(|input| input.modifiers.command && input.key_pressed(egui::Key::R))
-        {
-            self.toggle_record_shortcut();
-        }
+        self.handle_shortcuts(ctx);
         self.process_events();
         self.process_control_requests();
         self.tick_player();
@@ -2543,6 +2786,7 @@ impl eframe::App for ButtApp {
         self.draw_status_bar(ctx);
         self.draw_main(ctx);
         self.draw_windows(ctx);
+        self.draw_toasts(ctx);
         if self.screenshot_path.is_some()
             && !self.screenshot_sent
             && Instant::now() >= self.screenshot_not_before
@@ -2803,6 +3047,12 @@ impl ButtApp {
                 .get(&self.selected_station)
                 .cloned()
                 .unwrap_or_default();
+            let selected_enabled = self
+                .config
+                .stations
+                .iter()
+                .find(|station| station.id == self.selected_station)
+                .is_none_or(|station| station.enabled);
             let active = matches!(
                 runtime.state,
                 ConnectionState::Connected | ConnectionState::Connecting
@@ -2825,7 +3075,7 @@ impl ButtApp {
                 }
             } else {
                 let clicked = ui
-                    .add_enabled_ui(!self.locked, |ui| {
+                    .add_enabled_ui(!self.locked && selected_enabled, |ui| {
                         button_with_icon(
                             ui,
                             Some(AppIcon::Play),
@@ -2835,6 +3085,7 @@ impl ButtApp {
                         )
                     })
                     .inner
+                    .on_disabled_hover_text("Enable this station to connect")
                     .clicked();
                 if clicked {
                     if self.selected_station != 0 {
@@ -3215,6 +3466,7 @@ impl ButtApp {
                     "Broadcast cut: buffered audio discarded, refilling silence",
                     false,
                 );
+                self.show_toast("Broadcast cut: buffered audio discarded", false);
             }
             let live = ui
                 .add_enabled_ui(armed, |ui| {
@@ -3231,6 +3483,7 @@ impl ButtApp {
             if live {
                 self.audio.delay.go_live();
                 self.set_status("Broadcast live: delay bypassed", false);
+                self.show_toast("Broadcast live: delay bypassed", false);
             }
             let rearm = ui
                 .add_enabled_ui(armed, |ui| {
@@ -3247,6 +3500,7 @@ impl ButtApp {
             if rearm {
                 self.audio.delay.rearm();
                 self.set_status("Delay re-armed: refilling buffer", false);
+                self.show_toast("Delay re-armed: refilling buffer", false);
             }
             let (mute_icon, mute_label) = if self.audio.delay.is_muted() {
                 (AppIcon::Volume, "Unmute")
@@ -3263,6 +3517,23 @@ impl ButtApp {
             .clicked()
             {
                 self.audio.delay.toggle_muted();
+                let muted = self.audio.delay.is_muted();
+                self.set_status(
+                    if muted {
+                        "Broadcast muted"
+                    } else {
+                        "Broadcast unmuted"
+                    },
+                    false,
+                );
+                self.show_toast(
+                    if muted {
+                        "Broadcast muted"
+                    } else {
+                        "Broadcast unmuted"
+                    },
+                    false,
+                );
             }
         });
         ui.add(
@@ -3292,10 +3563,16 @@ impl ButtApp {
                     self.add_station();
                     self.show_stations = true;
                 }
-                if button_with_icon(ui, None, "Stop all", ButtonKind::Quiet, palette).clicked() {
-                    self.disconnect_all();
+                if button_with_icon(ui, None, "Stop all", ButtonKind::Quiet, palette)
+                    .on_hover_text("Disconnect all enabled stations")
+                    .clicked()
+                {
+                    self.request_disconnect_all();
                 }
-                if button_with_icon(ui, None, "All", ButtonKind::Quiet, palette).clicked() {
+                if button_with_icon(ui, None, "All", ButtonKind::Quiet, palette)
+                    .on_hover_text("Connect all enabled stations")
+                    .clicked()
+                {
                     self.connect_all();
                 }
             });
@@ -3323,6 +3600,34 @@ impl ButtApp {
                 .cloned()
                 .unwrap_or_default();
             ui.horizontal(|ui| {
+                let mut enabled = station.enabled;
+                if ui
+                    .add(egui::Checkbox::without_text(&mut enabled))
+                    .on_hover_text("Enabled (used by Connect All)")
+                    .changed()
+                {
+                    if let Some(config_station) = self
+                        .config
+                        .stations
+                        .iter_mut()
+                        .find(|item| item.id == station.id)
+                    {
+                        config_station.enabled = enabled;
+                    }
+                    if enabled {
+                        self.show_toast(format!("{} enabled", station.name), false);
+                    } else {
+                        let was_active = self.disconnect_station_core(station.id);
+                        if was_active {
+                            self.show_toast(
+                                format!("{} disabled and disconnected", station.name),
+                                false,
+                            );
+                        } else {
+                            self.show_toast(format!("{} disabled", station.name), false);
+                        }
+                    }
+                }
                 status_dot(ui, runtime.state == ConnectionState::Connected, palette);
                 let (detail, color) = match runtime.state {
                     ConnectionState::Error => (runtime.message.clone(), palette.danger),
@@ -3347,10 +3652,13 @@ impl ButtApp {
                         ui.spacing_mut().item_spacing.y = 1.0;
                         ui.add(
                             egui::Label::new(
-                                RichText::new(&station.name)
-                                    .size(12.5)
-                                    .strong()
-                                    .color(palette.text),
+                                RichText::new(&station.name).size(12.5).strong().color(
+                                    if station.enabled {
+                                        palette.text
+                                    } else {
+                                        palette.muted
+                                    },
+                                ),
                             )
                             .truncate(),
                         );
@@ -3379,16 +3687,23 @@ impl ButtApp {
                         {
                             self.disconnect_station(station.id);
                         }
-                    } else if button_with_icon(
-                        ui,
-                        Some(AppIcon::Play),
-                        "Go",
-                        ButtonKind::Quiet,
-                        palette,
-                    )
-                    .clicked()
-                    {
-                        self.connect_station(station.id);
+                    } else {
+                        let clicked = ui
+                            .add_enabled_ui(station.enabled, |ui| {
+                                button_with_icon(
+                                    ui,
+                                    Some(AppIcon::Play),
+                                    "Go",
+                                    ButtonKind::Quiet,
+                                    palette,
+                                )
+                            })
+                            .inner
+                            .on_disabled_hover_text("Enable this station to connect")
+                            .clicked();
+                        if clicked {
+                            self.connect_station(station.id);
+                        }
                     }
                     if button_with_icon(ui, None, "Edit", ButtonKind::Quiet, palette).clicked() {
                         self.begin_edit();
