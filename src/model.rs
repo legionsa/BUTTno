@@ -327,6 +327,7 @@ pub struct RecordingSettings {
     pub split_minutes: u32,
     pub sync_split_to_hour: bool,
     pub overwrite: bool,
+    pub auto_record_enabled: bool,
     pub auto_start_launch: bool,
     pub auto_start_connecting: bool,
     pub auto_start_connected: bool,
@@ -352,10 +353,11 @@ impl Default for RecordingSettings {
             split_minutes: 0,
             sync_split_to_hour: false,
             overwrite: false,
+            auto_record_enabled: false,
             auto_start_launch: false,
             auto_start_connecting: false,
             auto_start_connected: false,
-            auto_stop_disconnected: true,
+            auto_stop_disconnected: false,
             start_on_signal: false,
             stop_on_silence: false,
             start_signal_s: 2.0,
@@ -958,7 +960,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            config_version: 1,
+            config_version: 2,
             servers: vec![
                 ServerConfig {
                     id: 1,
@@ -1089,19 +1091,46 @@ impl Config {
             .join("config.json")
     }
 
+    fn backup_path(path: &std::path::Path) -> PathBuf {
+        path.with_extension("json.bak")
+    }
+
+    fn parse_file(path: &std::path::Path) -> Option<Self> {
+        let text = fs::read_to_string(path).ok()?;
+        match serde_json::from_str::<Self>(&text) {
+            Ok(config) => Some(config),
+            Err(error) => {
+                eprintln!("BUTTno: could not parse config {}: {error}", path.display());
+                None
+            }
+        }
+    }
+
+    pub fn load_from(path: &std::path::Path) -> Self {
+        let mut config = Self::parse_file(path)
+            .or_else(|| {
+                Self::parse_file(&Self::backup_path(path)).inspect(|_| {
+                    eprintln!(
+                        "BUTTno: recovered settings from backup {}",
+                        Self::backup_path(path).display()
+                    );
+                })
+            })
+            .unwrap_or_default();
+        config.normalize();
+        config
+    }
+
     pub fn load() -> Self {
         let path = Self::path();
-        let text = fs::read_to_string(&path).or_else(|_| {
-            fs::read_to_string(
-                dirs::config_dir()
-                    .unwrap_or_else(|| PathBuf::from("."))
-                    .join("BUTTM Rust")
-                    .join("config.json"),
-            )
-        });
-        let mut config: Self = match text {
-            Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
-            Err(_) => Self::default(),
+        let legacy_path = dirs::config_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("BUTTM Rust")
+            .join("config.json");
+        let mut config = if path.exists() {
+            Self::load_from(&path)
+        } else {
+            Self::parse_file(&legacy_path).unwrap_or_default()
         };
         config.normalize();
         config
@@ -1118,6 +1147,16 @@ impl Config {
             if self.audio.input_2.eq_ignore_ascii_case("Default input") {
                 self.audio.input_2 = "Disabled".into();
             }
+        }
+        if self.config_version < 2 {
+            self.config_version = 2;
+            self.recording.auto_record_enabled = false;
+            self.recording.auto_start_launch = false;
+            self.recording.auto_start_connecting = false;
+            self.recording.auto_start_connected = false;
+            self.recording.auto_stop_disconnected = false;
+            self.recording.start_on_signal = false;
+            self.recording.stop_on_silence = false;
         }
         let default = Self::default();
         if self.mixer.len() < default.mixer.len() {
@@ -1165,14 +1204,29 @@ impl Config {
         }
     }
 
-    pub fn save(&self) -> Result<()> {
-        let path = Self::path();
+    pub fn save_to(&self, path: &std::path::Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).context("create config directory")?;
         }
         let text = serde_json::to_string_pretty(self).context("serialize config")?;
-        fs::write(path, text).context("write config")?;
+        let temp_path = path.with_extension("json.tmp");
+        fs::write(&temp_path, text).context("write temporary config")?;
+        if path.exists() {
+            let _ = fs::copy(path, Self::backup_path(path));
+        }
+        #[cfg(target_os = "windows")]
+        if path.exists() {
+            let _ = fs::remove_file(path);
+        }
+        if let Err(error) = fs::rename(&temp_path, path) {
+            let _ = fs::remove_file(&temp_path);
+            return Err(error).context("replace config");
+        }
         Ok(())
+    }
+
+    pub fn save(&self) -> Result<()> {
+        self.save_to(&Self::path())
     }
 
     pub fn server(&self, id: u64) -> Option<&ServerConfig> {
@@ -1308,11 +1362,48 @@ mod tests {
         }
         config.audio.input_2 = "Default input".into();
         config.normalize();
-        assert_eq!(config.config_version, 1);
+        assert_eq!(config.config_version, 2);
         for index in [0, 1, 2, 4, 5] {
             assert!(!config.mixer[index].muted);
         }
         assert_eq!(config.audio.input_2, "Disabled");
+    }
+
+    #[test]
+    fn corrupt_config_recovers_from_atomic_backup() {
+        let dir = std::env::temp_dir().join(format!("buttno-config-test-{}", std::process::id()));
+        let path = dir.join("config.json");
+        let _ = fs::remove_dir_all(&dir);
+        let mut config = Config {
+            current_song: "Safe Song".into(),
+            ..Config::default()
+        };
+        config.save_to(&path).expect("first save");
+        config.current_song = "Newest Song".into();
+        config.save_to(&path).expect("second save");
+        fs::write(&path, "{ broken json").expect("corrupt primary");
+        let recovered = Config::load_from(&path);
+        assert_eq!(recovered.current_song, "Safe Song");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migration_disables_old_auto_recording() {
+        let mut config = Config {
+            config_version: 1,
+            ..Config::default()
+        };
+        config.recording.auto_start_connected = true;
+        config.recording.auto_start_launch = true;
+        config.recording.auto_stop_disconnected = true;
+        config.recording.start_on_signal = true;
+        config.normalize();
+        assert_eq!(config.config_version, 2);
+        assert!(!config.recording.auto_record_enabled);
+        assert!(!config.recording.auto_start_connected);
+        assert!(!config.recording.auto_start_launch);
+        assert!(!config.recording.auto_stop_disconnected);
+        assert!(!config.recording.start_on_signal);
     }
 
     #[test]

@@ -1524,30 +1524,34 @@ impl ButtApp {
                 self.connect_all();
             }
         }
+        let auto_record = self.config.recording.auto_record_enabled;
         if !self.record_launch_checked {
             self.record_launch_checked = true;
-            if self.config.recording.auto_start_launch {
+            if auto_record && self.config.recording.auto_start_launch {
                 self.start_recording();
             }
         }
         let now = Instant::now();
         let any_connected = self.any_connected();
         let any_connecting = self.any_connecting();
-        if self.config.recording.auto_start_connecting
+        if auto_record
+            && self.config.recording.auto_start_connecting
             && any_connecting
             && !self.was_any_connecting
             && !self.is_recording()
         {
             self.start_recording();
         }
-        if self.config.recording.auto_start_connected
+        if auto_record
+            && self.config.recording.auto_start_connected
             && any_connected
             && !self.was_any_connected
             && !self.is_recording()
         {
             self.start_recording();
         }
-        if self.config.recording.auto_stop_disconnected
+        if auto_record
+            && self.config.recording.auto_stop_disconnected
             && self.was_any_connected
             && !any_connected
             && !any_connecting
@@ -1588,7 +1592,8 @@ impl ButtApp {
         {
             self.disconnect_all();
         }
-        if self.config.recording.start_on_signal
+        if auto_record
+            && self.config.recording.start_on_signal
             && !self.is_recording()
             && self.config.audio.signal_threshold_db <= rms
             && self.signal_above_since.is_some_and(|since| {
@@ -1597,7 +1602,8 @@ impl ButtApp {
         {
             self.start_recording();
         }
-        if self.config.recording.stop_on_silence
+        if auto_record
+            && self.config.recording.stop_on_silence
             && self.is_recording()
             && self.config.audio.silence_threshold_db >= rms
             && self.signal_below_since.is_some_and(|since| {
@@ -3503,7 +3509,11 @@ impl ButtApp {
         if let Some(error) = &self.recording_error {
             ui.label(RichText::new(error).size(11.0).color(palette.danger));
         }
-        if self.config.recording.auto_start_connected {
+        ui.checkbox(
+            &mut self.config.recording.auto_record_enabled,
+            "Auto recording",
+        );
+        if self.config.recording.auto_record_enabled && self.config.recording.auto_start_connected {
             ui.label(
                 RichText::new("Starts automatically when connected")
                     .size(11.0)

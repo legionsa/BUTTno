@@ -754,47 +754,55 @@ impl ButtApp {
             );
         });
         section_heading(ui, "Automatic recording", palette);
-        ui.checkbox(
-            &mut record.auto_start_launch,
-            "Start recording when BUTTno starts",
+        ui.checkbox(&mut record.auto_record_enabled, "Auto recording");
+        ui.label(
+            RichText::new("Off by default. Manual Record and the keyboard shortcut always work.")
+                .size(11.0)
+                .color(palette.muted),
         );
-        ui.checkbox(
-            &mut record.auto_start_connecting,
-            "Start recording when connecting to a server",
-        );
-        ui.checkbox(
-            &mut record.auto_start_connected,
-            "Start recording when connected to a server",
-        );
-        ui.checkbox(
-            &mut record.auto_stop_disconnected,
-            "Stop recording when disconnected from all servers",
-        );
-        ui.horizontal(|ui| {
+        ui.add_enabled_ui(record.auto_record_enabled, |ui| {
             ui.checkbox(
-                &mut record.start_on_signal,
-                "Start recording if signal is present for",
+                &mut record.auto_start_launch,
+                "Start recording when BUTTno starts",
             );
-            ui.add_enabled(
-                record.start_on_signal,
-                DragValue::new(&mut record.start_signal_s)
-                    .range(0.0..=600.0)
-                    .speed(0.1)
-                    .suffix(" s"),
-            );
-        });
-        ui.horizontal(|ui| {
             ui.checkbox(
-                &mut record.stop_on_silence,
-                "Stop recording if signal is absent for",
+                &mut record.auto_start_connecting,
+                "Start recording when connecting to a server",
             );
-            ui.add_enabled(
-                record.stop_on_silence,
-                DragValue::new(&mut record.stop_silence_s)
-                    .range(0.0..=3600.0)
-                    .speed(0.1)
-                    .suffix(" s"),
+            ui.checkbox(
+                &mut record.auto_start_connected,
+                "Start recording when connected to a server",
             );
+            ui.checkbox(
+                &mut record.auto_stop_disconnected,
+                "Stop recording when disconnected from all servers",
+            );
+            ui.horizontal(|ui| {
+                ui.checkbox(
+                    &mut record.start_on_signal,
+                    "Start recording if signal is present for",
+                );
+                ui.add_enabled(
+                    record.start_on_signal,
+                    DragValue::new(&mut record.start_signal_s)
+                        .range(0.0..=600.0)
+                        .speed(0.1)
+                        .suffix(" s"),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.checkbox(
+                    &mut record.stop_on_silence,
+                    "Stop recording if signal is absent for",
+                );
+                ui.add_enabled(
+                    record.stop_on_silence,
+                    DragValue::new(&mut record.stop_silence_s)
+                        .range(0.0..=3600.0)
+                        .speed(0.1)
+                        .suffix(" s"),
+                );
+            });
         });
         section_heading(ui, "Automatic deletion", palette);
         ui.horizontal(|ui| {
@@ -1825,6 +1833,15 @@ impl ButtApp {
                                             ui.add(
                                                 TextEdit::singleline(&mut server.mountpoint)
                                                     .desired_width(300.0),
+                                            );
+                                            ui.end_row();
+                                            ui.label("");
+                                            ui.label(
+                                                RichText::new(
+                                                    "Liquidsoap: use the exact input.harbor(\"mount\") name without a leading slash.",
+                                                )
+                                                .size(10.5)
+                                                .color(palette.muted),
                                             );
                                             ui.end_row();
                                             ui.label("Encryption");

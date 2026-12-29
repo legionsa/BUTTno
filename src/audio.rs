@@ -121,11 +121,15 @@ impl Default for DelayControl {
 
 impl DelayControl {
     pub fn configure(&self, enabled: bool, delay_s: f32) {
-        self.enabled.store(enabled, Ordering::Relaxed);
-        self.delay_ms.store(
-            (delay_s * 1000.0).clamp(0.0, 600_000.0) as u32,
-            Ordering::Relaxed,
-        );
+        let new_ms = (delay_s * 1000.0).clamp(0.0, 600_000.0) as u32;
+        let was_enabled = self.enabled.swap(enabled, Ordering::Relaxed);
+        let old_ms = self.delay_ms.swap(new_ms, Ordering::Relaxed);
+        if !enabled {
+            self.bypass.store(false, Ordering::Relaxed);
+        } else if !was_enabled || old_ms != new_ms {
+            self.bypass.store(false, Ordering::Relaxed);
+            self.cut_seq.fetch_add(1, Ordering::Relaxed);
+        }
     }
 
     pub fn enabled(&self) -> bool {
@@ -621,11 +625,7 @@ impl MixerThread {
 
             let delay_enabled = self.delay.enabled();
             let delay_ms = self.delay.delay_ms();
-            let target_blocks = if delay_enabled && delay_ms > 0 {
-                (delay_ms as u64).div_ceil(buffer_ms as u64).max(1) as usize
-            } else {
-                0
-            };
+            let target_blocks = delay_target_blocks(delay_ms, buffer_ms, delay_enabled);
             let (delayed_pcm, buffered_blocks, status) = delay_buffer.process(
                 stream_pcm,
                 target_blocks,
@@ -1182,6 +1182,14 @@ impl DspChain {
     }
 }
 
+fn delay_target_blocks(delay_ms: u32, buffer_ms: u32, enabled: bool) -> usize {
+    if enabled && delay_ms > 0 {
+        (delay_ms as u64).div_ceil(buffer_ms.max(1) as u64).max(1) as usize
+    } else {
+        0
+    }
+}
+
 fn block_levels(samples: &[(f32, f32)]) -> (f32, f32) {
     let mut peak = 0.0_f32;
     let mut sum = 0.0_f32;
@@ -1247,6 +1255,36 @@ mod tests {
         assert_eq!(out5, vec![0; 4]);
         let (out6, _, _) = delay.process(block(6), 2, 1, false, false);
         assert_eq!(out6, vec![4; 4]);
+    }
+
+    #[test]
+    fn five_minute_delay_is_six_thousand_blocks() {
+        let blocks = delay_target_blocks(300_000, 50, true);
+        assert_eq!(blocks, 6_000);
+        let mut delay = DelayBuffer::new();
+        let mut output = Vec::new();
+        for index in 1..=6_001_i16 {
+            let (out, buffered, _) = delay.process(vec![index], blocks, 0, false, false);
+            if index == 6_000 {
+                assert_eq!(buffered, 6_000);
+            }
+            output.push(out[0]);
+        }
+        assert!(output[..6_000].iter().all(|value| *value == 0));
+        assert_eq!(output[6_000], 1);
+    }
+
+    #[test]
+    fn reconfiguring_delay_clears_go_live_bypass() {
+        let control = DelayControl::default();
+        control.configure(true, 300.0);
+        assert_eq!(control.delay_ms(), 300_000);
+        control.go_live();
+        control.configure(true, 300.0);
+        assert!(control.bypass.load(Ordering::Relaxed));
+        control.configure(false, 300.0);
+        control.configure(true, 300.0);
+        assert!(!control.bypass.load(Ordering::Relaxed));
     }
 
     #[test]

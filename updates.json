@@ -1,19 +1,19 @@
 {
-  "version": "0.3.0",
+  "version": "0.3.2",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.0: glassmorphic app icon, simplified scrollable Server Manager with fixed Save footer, prefilled server defaults that remember saved values, hardcoded official GitHub manifest URL, overflow-safe station errors, BUTT 1.47 feature set, and Windows x64 build.",
+  "notes": "BUTTno 0.3.2: auto recording is now opt-in through a master Auto recording toggle that is off by default (existing configs are migrated to off), plus the glassmorphic app icon, scrollable Server Manager with fixed Save footer, prefilled server defaults remembered after save, hardcoded GitHub manifest, verified 5-minute broadcast delay, Liquidsoap mountpoint guidance, atomic config backups, hardened recording and WHIP cleanup, overflow-safe station errors, BUTT 1.47 feature set, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.0.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0.dmg",
-      "sha256": "32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0",
-      "size": 11865600
+      "name": "BUTTno-0.3.2.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2.dmg",
+      "sha256": "96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14",
+      "size": 11879424
     },
     "windows": {
-      "name": "BUTTno-0.3.0-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0-windows-x64.exe",
-      "sha256": "51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb",
-      "size": 27728384
+      "name": "BUTTno-0.3.2-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2-windows-x64.exe",
+      "sha256": "14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8",
+      "size": 27750400
     }
   }
 }

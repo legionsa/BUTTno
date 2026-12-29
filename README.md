@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.0-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.2-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -21,23 +21,23 @@ BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not i
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.0.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.0.dmg) | 11,865,600 bytes (11 MB) | `32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0` |
-| Windows x64 | [BUTTno-0.3.0-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.0-windows-x64.exe) | 27,728,384 bytes (26 MB) | `51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb` |
+| macOS Apple Silicon | [BUTTno-0.3.2.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.2.dmg) | 11,879,424 bytes (11 MB) | `96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14` |
+| Windows x64 | [BUTTno-0.3.2-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.2-windows-x64.exe) | 27,750,400 bytes (26 MB) | `14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.0.dmg`
-- `dist/BUTTno-0.3.0-windows-x64.exe`
+- `dist/BUTTno-0.3.2.dmg`
+- `dist/BUTTno-0.3.2-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0  BUTTno-0.3.0.dmg
-51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb  BUTTno-0.3.0-windows-x64.exe
+96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14  BUTTno-0.3.2.dmg
+14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8  BUTTno-0.3.2-windows-x64.exe
 ```
 
 macOS:
@@ -49,18 +49,18 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.0-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.2-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.0 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.2 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
 The **Broadcast Delay** panel on the main window delays the outgoing streaming path while recording stays live. The value can be entered in seconds or minutes with the unit dropdown next to the number. Buffer status follows the selected unit (for example `Buffer 0.0 / 2.0 min`).
 
-- **Enable** + delay value with a **Seconds / Minutes** dropdown (up to 600 seconds or 10 minutes): arms the delay buffer.
+- **Enable** + delay value with a **Seconds / Minutes** dropdown (up to 600 seconds or 10 minutes): arms the delay buffer. A 5-minute delay is 300,000 ms, buffered as 6,000 blocks at the default 50 ms block size. The stream stays live but listeners hear it five minutes late once the buffer fills.
 - **CUT**: discards the buffered audio immediately. Listeners hear silence while the delay refills with post-cut audio, so the accident is never broadcast. The delay remains armed afterwards.
 - **Go live**: drops the delay immediately and broadcasts live.
 - **Re-arm**: restarts the delay from a clean buffer, silently refilling first.
@@ -85,21 +85,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.0",
+  "version": "0.3.2",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.0.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0.dmg",
-      "sha256": "32d82de41c4500c59fa0d30a1ecaccaa37616663bffaef599987c2d0bebe63d0",
-      "size": 11865600
+      "name": "BUTTno-0.3.2.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2.dmg",
+      "sha256": "96bdc5056c7eeece7867f69f7b2239ed6293d80beb0c7e63e26f0f700f3d1a14",
+      "size": 11879424
     },
     "windows": {
-      "name": "BUTTno-0.3.0-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.0/BUTTno-0.3.0-windows-x64.exe",
-      "sha256": "51efdc684f6eba55a5d2797775b17b3b6048628a0b30202d6a13842c90138ddb",
-      "size": 27728384
+      "name": "BUTTno-0.3.2-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.2/BUTTno-0.3.2-windows-x64.exe",
+      "sha256": "14168154372d0ba706b6a6f9fe8f6f960728b8247834f8223d87811ffb83e0f8",
+      "size": 27750400
     }
   }
 }
@@ -137,7 +137,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 - **Streaming**: Icecast (PUT with SOURCE fallback), Shoutcast 1 source protocol with Shoutcast 2 password syntax (`user:password:#streamid`), WebRTC WHIP with Opus, ICE servers and bearer tokens. Auto-reconnect modes, intro/outro files, custom listener URL/mountpoint, inline ICY metadata, expanded stream infos (`%N` and date variables), SSL/TLS with per-server certificate trust/revoke and custom CA file/folder.
 - **Encoders**: MP3 (LAME), AAC-LC (pure Rust), Opus (libopus, fixed 48 kHz), Ogg Vorbis (libvorbis), FLAC and WAV. Separate encoders for streaming and recording.
 - **Song metadata**: manual update, text file (first or last line), URL polling, macOS Music/Spotify/Vox player polling, update-on-change, automatic song delay, prefix/suffix, remove parentheses, uppercase, fallbacks, ICY/Shoutcast metadata updates on connect and on change.
-- **Recording**: all codecs above, filename variables (`%N`, `%i`, and the full date/time table), collision handling, split every N minutes, sync-split to full hour, Split Now, automatic start/stop (launch, connecting, connected, disconnect, signal/silence), confirm-stop shortcut, overwrite, and automatic deletion of old recordings.
+- **Recording**: all codecs above, filename variables (`%N`, `%i`, and the full date/time table), collision handling, split every N minutes, sync-split to full hour, Split Now, automatic recording of launch, connecting, connected, disconnect, and signal/silence triggers (master Auto recording toggle, off by default), confirm-stop shortcut, overwrite, and automatic deletion of old recordings.
 - **DSP**: 10-band EQ (Q=2, -15..+15 dB), dynamic compressor with aggressive mode, limiter, independent Stream/Rec routing, master gain.
 - **MIDI**: CC and Note On assignments for all BUTT commands, channel (0 = all), CC/note number, learn, absolute, soft takeover, and relative modes, activity indicator.
 - **GUI settings**: display color with automatic contrast adjustment, VU mode, always-show VU tabs, 25-300% scaling, attached settings window, always-on-top, remembered window position/size, hidden log on startup, 5-second display cycling, start minimized, disabled gain control, show listeners, list update rate, confirm before quitting.
@@ -157,6 +157,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 - MP3 afterburner and manual bandwidth are stored but not mapped; MP3 CBR/VBR/ABR, bitrate, sample rate and channels are applied.
 - Interface text is English only; additional translations are not bundled. The Settings page also omits controls that have no working behavior in this build (audio monitoring, language selection, log-level filtering).
 - Credentials are still stored as plaintext in the JSON configuration; use the macOS Keychain before production use.
+- The command server has no authentication layer. It binds to 127.0.0.1 by default; only enable -A / Allow remote hosts on a trusted network, and use a firewall or an authenticated tunnel when exposing it.
 - The macOS DMG is ad-hoc signed and not notarized. The Windows exe is not Authenticode signed. Verify SHA-256 checksums before installation.
 
 ## Requirements
@@ -206,7 +207,7 @@ cargo test
 
 ## Basic workflow
 
-1. Open **Servers** and add your Icecast/Shoutcast/WebRTC source, then **Save**.
+1. Open **Servers** and add your Icecast/Shoutcast/WebRTC source, then **Save**. For a Liquidsoap `input.harbor` source, set **Mountpoint** to the exact mount name from `input.harbor("...")` without a leading slash; the Source should be active on that port.
 2. Open **Encoders** and choose/configure MP3, AAC, Opus, Vorbis, FLAC or WAV.
 3. Open **Stations**, assign server + encoder, then **Connect**.
 4. Edit **Now Playing** and press **Update** (or Enter), or configure automatic song sources in **Settings > Song update**.

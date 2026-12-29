@@ -332,7 +332,7 @@ unsafe impl Send for PcmEncoder {}
 impl PcmEncoder {
     pub fn new(config: &EncoderConfig, input_rate: u32) -> Result<Self> {
         let out_channels: u16 = if config.channels <= 1 { 1 } else { 2 };
-        let bitrate = config.bitrate_kbps.max(8);
+        let bitrate = config.bitrate_kbps.clamp(8, 512);
         let requested_rate = config.sample_rate.max(8_000);
         let (kind, out_rate, initial_bytes) = match config.codec {
             Codec::Mp3 => {
@@ -908,6 +908,23 @@ mod tests {
         for codec in Codec::ALL {
             let bytes = encode_all(codec);
             assert!(!bytes.is_empty(), "{codec:?} produced no bytes");
+        }
+    }
+
+    #[test]
+    fn clamps_extreme_bitrate_without_overflow() {
+        for codec in Codec::ALL {
+            let config = EncoderConfig {
+                codec,
+                bitrate_kbps: u32::MAX,
+                sample_rate: 48_000,
+                channels: 2,
+                ..EncoderConfig::default()
+            };
+            let mut encoder = PcmEncoder::new(&config, 48_000).expect("create encoder");
+            let tone = test_tone(4800);
+            let _ = encoder.encode(&tone).expect("encode");
+            let _ = encoder.finish().expect("finish");
         }
     }
 

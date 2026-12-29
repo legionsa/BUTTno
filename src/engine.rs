@@ -383,6 +383,50 @@ async fn stream_icecast(
     }
 }
 
+fn html_to_text(body: &str) -> String {
+    let mut text = String::new();
+    let mut in_tag = false;
+    for character in body.chars() {
+        match character {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                text.push(' ');
+            }
+            _ if !in_tag => text.push(character),
+            _ => {}
+        }
+    }
+    let decoded = text
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'");
+    decoded.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn http_error_summary(status: StatusCode, body: &str, mountpoint: &str) -> String {
+    let lower = body.to_ascii_lowercase();
+    if lower.contains("liquidsoap") && lower.contains("mountpoint isn't available") {
+        let mount = mountpoint.trim_matches('/');
+        let mount = if mount.is_empty() { "/" } else { mount };
+        return format!(
+            "Liquidsoap harbor: mountpoint '/{mount}' is not available. In Servers, set Mountpoint to the mount name configured in input.harbor(\"{mount}\") (without a leading slash), make sure that source is active and listening on this port, then reconnect."
+        );
+    }
+    let plain = html_to_text(body);
+    if plain.is_empty() {
+        format!("server returned {status}")
+    } else {
+        let mut snippet: String = plain.chars().take(240).collect();
+        if plain.chars().count() > 240 {
+            snippet.push_str("...");
+        }
+        format!("server returned {status}: {snippet}")
+    }
+}
+
 async fn stream_icecast_attempt(
     params: &StreamParams,
     audio: &broadcast::Sender<AudioFrame>,
@@ -466,7 +510,7 @@ async fn stream_icecast_attempt(
     let status = response.status();
     if !status.is_success() && status != StatusCode::PARTIAL_CONTENT {
         let text = response.text().await.unwrap_or_default();
-        bail!("server returned {status}: {text}");
+        bail!("{}", http_error_summary(status, &text, &server.mountpoint));
     }
     let _ = events.send(EngineEvent::StationConnected {
         id: params.station.id,
@@ -741,6 +785,7 @@ async fn stream_whip(
     let mut request = client
         .post(&whip_url)
         .header("Content-Type", "application/sdp")
+        .timeout(Duration::from_secs(15))
         .body(local.sdp.clone());
     if !server.bearer_token.trim().is_empty() {
         request = request.bearer_auth(server.bearer_token.trim());
@@ -804,48 +849,11 @@ async fn stream_whip(
     let mut receiver = audio.subscribe();
     let mut sequence: u16 = 0;
     let mut timestamp: u32 = 0;
-    loop {
-        tokio::select! {
-            _ = token.cancelled() => {
-                if let Ok(packets) = encoder.flush() {
-                    for payload in packets {
-                        let packet = rtp::packet::Packet {
-                            header: rtp::header::Header {
-                                version: 2,
-                                payload_type: 111,
-                                sequence_number: sequence,
-                                timestamp,
-                                ..Default::default()
-                            },
-                            payload: Bytes::from(payload),
-                        };
-                        let _ = track.write_rtp_with_extensions(&packet, &[]).await;
-                        sequence = sequence.wrapping_add(1);
-                        timestamp = timestamp.wrapping_add(960);
-                    }
-                }
-                let _ = peer.close().await;
-                delete_whip_resource(&client, location_url.as_deref(), &server).await;
-                return Ok(());
-            }
-            state = state_rx.recv() => {
-                match state {
-                    Some(RTCPeerConnectionState::Failed) | Some(RTCPeerConnectionState::Closed) | Some(RTCPeerConnectionState::Disconnected) => {
-                        let _ = peer.close().await;
-                        delete_whip_resource(&client, location_url.as_deref(), &server).await;
-                        return Err(anyhow!("WebRTC connection lost"));
-                    }
-                    Some(_) => {}
-                    None => {
-                        let _ = peer.close().await;
-                        return Ok(());
-                    }
-                }
-            }
-            message = receiver.recv() => {
-                match message {
-                    Ok(frame) => {
-                        let packets = encoder.encode(&frame.pcm).context("encode Opus RTP audio")?;
+    let stream_result: Result<()> = async {
+        loop {
+            tokio::select! {
+                _ = token.cancelled() => {
+                    if let Ok(packets) = encoder.flush() {
                         for payload in packets {
                             let packet = rtp::packet::Packet {
                                 header: rtp::header::Header {
@@ -857,20 +865,53 @@ async fn stream_whip(
                                 },
                                 payload: Bytes::from(payload),
                             };
-                            track.write_rtp_with_extensions(&packet, &[]).await.map_err(|error| anyhow!("send WebRTC RTP packet: {error}"))?;
+                            let _ = track.write_rtp_with_extensions(&packet, &[]).await;
                             sequence = sequence.wrapping_add(1);
                             timestamp = timestamp.wrapping_add(960);
                         }
                     }
-                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(broadcast::error::RecvError::Closed) => {
-                        let _ = peer.close().await;
-                        return Ok(());
+                    return Ok(());
+                }
+                state = state_rx.recv() => {
+                    match state {
+                        Some(RTCPeerConnectionState::Failed) | Some(RTCPeerConnectionState::Closed) | Some(RTCPeerConnectionState::Disconnected) => {
+                            return Err(anyhow!("WebRTC connection lost"));
+                        }
+                        Some(_) => {}
+                        None => return Ok(()),
+                    }
+                }
+                message = receiver.recv() => {
+                    match message {
+                        Ok(frame) => {
+                            let packets = encoder.encode(&frame.pcm).context("encode Opus RTP audio")?;
+                            for payload in packets {
+                                let packet = rtp::packet::Packet {
+                                    header: rtp::header::Header {
+                                        version: 2,
+                                        payload_type: 111,
+                                        sequence_number: sequence,
+                                        timestamp,
+                                        ..Default::default()
+                                    },
+                                    payload: Bytes::from(payload),
+                                };
+                                track.write_rtp_with_extensions(&packet, &[]).await.map_err(|error| anyhow!("send WebRTC RTP packet: {error}"))?;
+                                sequence = sequence.wrapping_add(1);
+                                timestamp = timestamp.wrapping_add(960);
+                            }
+                        }
+                        Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(broadcast::error::RecvError::Closed) => return Ok(()),
                     }
                 }
             }
         }
     }
+    .await;
+    let _ = peer.close().await;
+    delete_whip_resource(&client, location_url.as_deref(), &server).await;
+    stream_result
 }
 
 async fn delete_whip_resource(client: &Client, location: Option<&str>, server: &ServerConfig) {
@@ -940,6 +981,7 @@ pub async fn update_metadata(server: &ServerConfig, song: &str, ca_path: &str) -
             .get(url)
             .basic_auth(&user, Some(&password))
             .header("User-Agent", "ShoutcastDSP (Mozilla Compatible)")
+            .timeout(Duration::from_secs(15))
             .send()
             .await
             .context("update Shoutcast metadata")?;
@@ -962,6 +1004,7 @@ pub async fn update_metadata(server: &ServerConfig, song: &str, ca_path: &str) -
     let response = client
         .get(url)
         .basic_auth(&server.username, Some(&server.password))
+        .timeout(Duration::from_secs(15))
         .send()
         .await
         .context("update stream metadata")?;
@@ -1025,6 +1068,7 @@ pub async fn fetch_listeners(server: &ServerConfig, ca_path: &str) -> Result<u32
     let response = client
         .get(&url)
         .basic_auth(&server.username, Some(&server.password))
+        .timeout(Duration::from_secs(15))
         .send()
         .await
         .context("fetch listener statistics")?;
@@ -1212,10 +1256,6 @@ pub fn spawn_recording(
                 message: format!("Recording failed: {error:#}"),
                 error: true,
             });
-            let _ = events.send(EngineEvent::RecordingStopped {
-                path: PathBuf::new(),
-                error: Some(error.to_string()),
-            });
         }
     });
     RecordingHandle { token, split }
@@ -1232,40 +1272,53 @@ async fn record(
     split_notify: Arc<Notify>,
     events: mpsc::UnboundedSender<EngineEvent>,
 ) -> Result<()> {
-    fs::create_dir_all(&settings.folder).context("create recordings folder")?;
-    if settings.auto_delete {
-        let _ = cleanup_old_recordings(
-            &settings.folder,
-            &settings.filename_pattern,
-            settings.delete_older_days,
-        );
-    }
-    let encoder_config = encoder_config.unwrap_or_else(|| EncoderConfig {
-        codec: Codec::Wav,
-        sample_rate: engine_rate,
-        ..EncoderConfig::default()
-    });
-    let split_enabled = settings.split_minutes > 0;
-    let base_index = if settings.filename_pattern.contains("%i") {
-        if settings.overwrite {
-            Some(0)
-        } else {
-            Some(next_free_index(&settings, &server_name, Local::now())?)
+    let setup = (|| -> Result<(EncoderConfig, bool, Option<u32>, u32, RecordingSession)> {
+        fs::create_dir_all(&settings.folder).context("create recordings folder")?;
+        if settings.auto_delete {
+            let _ = cleanup_old_recordings(
+                &settings.folder,
+                &settings.filename_pattern,
+                settings.delete_older_days,
+            );
         }
-    } else {
-        None
+        let encoder_config = encoder_config.unwrap_or_else(|| EncoderConfig {
+            codec: Codec::Wav,
+            sample_rate: engine_rate,
+            ..EncoderConfig::default()
+        });
+        let split_enabled = settings.split_minutes > 0;
+        let base_index = if settings.filename_pattern.contains("%i") {
+            if settings.overwrite {
+                Some(0)
+            } else {
+                Some(next_free_index(&settings, &server_name, Local::now())?)
+            }
+        } else {
+            None
+        };
+        let split_no = if split_enabled { 1_u32 } else { 0_u32 };
+        let session = open_recording(
+            &settings,
+            &encoder_config,
+            &server_name,
+            base_index,
+            split_enabled.then_some(split_no),
+            Local::now(),
+            engine_rate,
+            None,
+        )?;
+        Ok((encoder_config, split_enabled, base_index, split_no, session))
+    })();
+    let (encoder_config, split_enabled, base_index, mut split_no, mut session) = match setup {
+        Ok(values) => values,
+        Err(error) => {
+            let _ = events.send(EngineEvent::RecordingStopped {
+                path: PathBuf::new(),
+                error: Some(error.to_string()),
+            });
+            return Err(error);
+        }
     };
-    let mut split_no = if split_enabled { 1_u32 } else { 0_u32 };
-    let mut session = open_recording(
-        &settings,
-        &encoder_config,
-        &server_name,
-        base_index,
-        split_enabled.then_some(split_no),
-        Local::now(),
-        engine_rate,
-        None,
-    )?;
     let mut receiver = audio.subscribe();
     let _ = events.send(EngineEvent::RecordingStarted {
         path: session.path.clone(),
@@ -1275,86 +1328,130 @@ async fn record(
     } else {
         None
     };
-    let result: Result<()> = async {
-        loop {
-            let split_sleep = async {
-                match next_split {
-                    Some(at) => tokio::time::sleep_until(at).await,
-                    None => std::future::pending::<()>().await,
+    let mut session_error: Option<String> = None;
+    loop {
+        let split_sleep = async {
+            match next_split {
+                Some(at) => tokio::time::sleep_until(at).await,
+                None => std::future::pending::<()>().await,
+            }
+        };
+        tokio::select! {
+            _ = token.cancelled() => break,
+            _ = split_notify.notified() => {
+                if let Err(error) = finish_recording_session(&mut session, &encoder_config) {
+                    session_error = Some(format!("finish recording: {error:#}"));
+                    break;
                 }
-            };
-            tokio::select! {
-                _ = token.cancelled() => break,
-                _ = split_notify.notified() => {
-                    let finished = finish_recording_session(session, &encoder_config)?;
-                    if finished.codec == Codec::Wav {
-                        patch_wav_file(&finished.path)?;
-                    }
-                    split_no = split_no.saturating_add(1);
-                    session = open_recording(
-                        &settings,
-                        &encoder_config,
-                        &server_name,
-                        base_index,
-                        split_enabled.then_some(split_no),
-                        Local::now(),
-                        engine_rate,
-                        Some(&finished.path),
-                    )?;
-                    let _ = events.send(EngineEvent::RecordingSplit {
-                        path: session.path.clone(),
-                    });
-                    if split_enabled {
-                        next_split = Some(next_split_instant(&settings, Local::now()));
-                    }
+                if encoder_config.codec == Codec::Wav
+                    && let Err(error) = patch_wav_file(&session.path)
+                {
+                    session_error = Some(format!("finalize WAV: {error:#}"));
+                    break;
                 }
-                _ = split_sleep => {
-                    let finished = finish_recording_session(session, &encoder_config)?;
-                    if finished.codec == Codec::Wav {
-                        patch_wav_file(&finished.path)?;
-                    }
-                    split_no = split_no.saturating_add(1);
-                    session = open_recording(
-                        &settings,
-                        &encoder_config,
-                        &server_name,
-                        base_index,
-                        split_enabled.then_some(split_no),
-                        Local::now(),
-                        engine_rate,
-                        Some(&finished.path),
-                    )?;
-                    let _ = events.send(EngineEvent::RecordingSplit {
-                        path: session.path.clone(),
-                    });
-                    next_split = Some(next_split_instant(&settings, Local::now()));
-                }
-                message = receiver.recv() => {
-                    match message {
-                        Ok(frame) => {
-                            let bytes = session.encoder.encode(&frame.pcm)?;
-                            if !bytes.is_empty() {
-                                session.file.write_all(&bytes)?;
-                            }
+                split_no = split_no.saturating_add(1);
+                let previous_path = session.path.clone();
+                match open_recording(
+                    &settings,
+                    &encoder_config,
+                    &server_name,
+                    base_index,
+                    split_enabled.then_some(split_no),
+                    Local::now(),
+                    engine_rate,
+                    Some(&previous_path),
+                ) {
+                    Ok(next) => {
+                        session = next;
+                        let _ = events.send(EngineEvent::RecordingSplit {
+                            path: session.path.clone(),
+                        });
+                        if split_enabled {
+                            next_split = Some(next_split_instant(&settings, Local::now()));
                         }
-                        Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                        Err(broadcast::error::RecvError::Closed) => break,
+                    }
+                    Err(error) => {
+                        session_error = Some(format!("start next recording file: {error:#}"));
+                        break;
                     }
                 }
             }
+            _ = split_sleep => {
+                if let Err(error) = finish_recording_session(&mut session, &encoder_config) {
+                    session_error = Some(format!("finish recording: {error:#}"));
+                    break;
+                }
+                if encoder_config.codec == Codec::Wav
+                    && let Err(error) = patch_wav_file(&session.path)
+                {
+                    session_error = Some(format!("finalize WAV: {error:#}"));
+                    break;
+                }
+                split_no = split_no.saturating_add(1);
+                let previous_path = session.path.clone();
+                match open_recording(
+                    &settings,
+                    &encoder_config,
+                    &server_name,
+                    base_index,
+                    split_enabled.then_some(split_no),
+                    Local::now(),
+                    engine_rate,
+                    Some(&previous_path),
+                ) {
+                    Ok(next) => {
+                        session = next;
+                        let _ = events.send(EngineEvent::RecordingSplit {
+                            path: session.path.clone(),
+                        });
+                        next_split = Some(next_split_instant(&settings, Local::now()));
+                    }
+                    Err(error) => {
+                        session_error = Some(format!("start next recording file: {error:#}"));
+                        break;
+                    }
+                }
+            }
+            message = receiver.recv() => {
+                match message {
+                    Ok(frame) => {
+                        let encoded = session.encoder.encode(&frame.pcm);
+                        match encoded {
+                            Ok(bytes) => {
+                                if !bytes.is_empty()
+                                    && let Err(error) = session.file.write_all(&bytes)
+                                {
+                                    session_error = Some(format!("write recording: {error}"));
+                                    break;
+                                }
+                            }
+                            Err(error) => {
+                                session_error = Some(format!("encode recording: {error:#}"));
+                                break;
+                            }
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
         }
-        let finished = finish_recording_session(session, &encoder_config)?;
-        if finished.codec == Codec::Wav {
-            patch_wav_file(&finished.path)?;
-        }
-        let _ = events.send(EngineEvent::RecordingStopped {
-            path: finished.path,
-            error: None,
-        });
-        Ok(())
     }
-    .await;
-    result
+    let finish_result = finish_recording_session(&mut session, &encoder_config);
+    let path = session.path.clone();
+    if encoder_config.codec == Codec::Wav {
+        let _ = patch_wav_file(&path);
+    }
+    let finish_error = finish_result.err().map(|error| error.to_string());
+    let error = session_error.or(finish_error);
+    let _ = events.send(EngineEvent::RecordingStopped {
+        path,
+        error: error.clone(),
+    });
+    match error {
+        Some(message) => Err(anyhow!(message)),
+        None => Ok(()),
+    }
 }
 
 struct RecordingSession {
@@ -1363,25 +1460,17 @@ struct RecordingSession {
     encoder: PcmEncoder,
 }
 
-struct FinishedRecording {
-    path: PathBuf,
-    codec: Codec,
-}
-
 fn finish_recording_session(
-    mut session: RecordingSession,
-    encoder_config: &EncoderConfig,
-) -> Result<FinishedRecording> {
+    session: &mut RecordingSession,
+    _encoder_config: &EncoderConfig,
+) -> Result<()> {
     let bytes = session.encoder.finish()?;
     if !bytes.is_empty() {
         session.file.write_all(&bytes)?;
     }
     session.file.flush()?;
     session.file.sync_all().ok();
-    Ok(FinishedRecording {
-        path: session.path,
-        codec: encoder_config.codec,
-    })
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1459,11 +1548,27 @@ fn recording_path(
     index: Option<u32>,
     split_no: Option<u32>,
 ) -> PathBuf {
-    let mut name = expand_filename(&settings.filename_pattern, server_name, now, index, None);
+    let safe_server: String = server_name
+        .chars()
+        .map(|character| {
+            if matches!(character, '/' | '\\' | '\0' | ':') {
+                '_'
+            } else {
+                character
+            }
+        })
+        .collect::<String>()
+        .replace("..", "_");
+    let mut name = expand_filename(&settings.filename_pattern, &safe_server, now, index, None);
     if let Some(split) = split_no {
         name = with_split_suffix(&name, split);
     }
-    settings.folder.join(name)
+    let safe_name = Path::new(&name)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.is_empty() && *value != "." && *value != "..")
+        .unwrap_or("recording");
+    settings.folder.join(safe_name)
 }
 
 fn with_split_suffix(filename: &str, split: u32) -> String {
@@ -1575,10 +1680,13 @@ fn cleanup_old_recordings(folder: &Path, pattern: &str, days: u32) -> Result<usi
     let mut removed = 0;
     for entry in fs::read_dir(folder)? {
         let entry = entry?;
-        let path = entry.path();
-        if !path.is_file() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if !file_type.is_file() {
             continue;
         }
+        let path = entry.path();
         let name = path
             .file_name()
             .and_then(|value| value.to_str())
@@ -1877,6 +1985,41 @@ mod tests {
             assert!(bytes.len() > 44);
         }
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn liquidsoap_mount_error_is_explained() {
+        let body = r#"<?xml version="1.0"?><html><head><title>Liquidsoap source harbor</title></head><body><p>This mountpoint isn't available.</p></body></html>"#;
+        let message = http_error_summary(StatusCode::NOT_FOUND, body, "stream");
+        assert!(message.contains("mountpoint '/stream' is not available"));
+        assert!(message.contains("input.harbor"));
+        assert!(!message.contains("<html"));
+        let generic = http_error_summary(
+            StatusCode::NOT_FOUND,
+            "<html><body>Not here</body></html>",
+            "stream",
+        );
+        assert!(generic.contains("404"));
+        assert!(generic.contains("Not here"));
+        assert!(!generic.contains("<body"));
+    }
+
+    #[test]
+    fn recording_path_stays_inside_folder() {
+        let settings = RecordingSettings {
+            folder: PathBuf::from("/tmp/recordings"),
+            filename_pattern: "%N_%i.wav".into(),
+            split_minutes: 0,
+            ..RecordingSettings::default()
+        };
+        let now = Local
+            .with_ymd_and_hms(2026, 3, 8, 9, 5, 7)
+            .single()
+            .unwrap();
+        let path = recording_path(&settings, "../../etc/passwd", now, Some(0), None);
+        assert_eq!(path.parent(), Some(Path::new("/tmp/recordings")));
+        assert!(path.file_name().is_some());
+        assert!(!path.to_string_lossy().contains(".."));
     }
 
     #[test]
