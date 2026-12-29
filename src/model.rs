@@ -2,11 +2,19 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+static CONFIG_PATH: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn set_config_path(path: PathBuf) {
+    let _ = CONFIG_PATH.set(path);
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ServerType {
     Icecast,
     Shoutcast,
+    WebRtc,
     Rtmp,
     ButtLink,
 }
@@ -16,6 +24,7 @@ impl ServerType {
         match self {
             Self::Icecast => "Icecast",
             Self::Shoutcast => "Shoutcast",
+            Self::WebRtc => "WebRTC (WHIP)",
             Self::Rtmp => "RTMP",
             Self::ButtLink => "BUTTno Link",
         }
@@ -33,6 +42,15 @@ pub enum Codec {
 }
 
 impl Codec {
+    pub const ALL: [Self; 6] = [
+        Self::Mp3,
+        Self::Aac,
+        Self::Opus,
+        Self::Vorbis,
+        Self::Flac,
+        Self::Wav,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Mp3 => "MP3",
@@ -47,20 +65,17 @@ impl Codec {
     pub fn content_type(self) -> &'static str {
         match self {
             Self::Mp3 => "audio/mpeg",
-            Self::Aac => "audio/aac",
+            Self::Aac => "audio/aacp",
             Self::Opus => "audio/ogg",
             Self::Vorbis => "audio/ogg",
             Self::Flac => "audio/flac",
             Self::Wav => "audio/wav",
         }
     }
-
-    pub fn is_available(self) -> bool {
-        matches!(self, Self::Mp3 | Self::Wav)
-    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ServerConfig {
     pub id: u64,
     pub name: String,
@@ -80,6 +95,41 @@ pub struct ServerConfig {
     pub genre: String,
     pub url: String,
     pub public: bool,
+    pub trusted_certificate: bool,
+    pub expand_variables: bool,
+    pub whip_url: String,
+    pub ice_server: String,
+    pub bearer_token: String,
+}
+
+impl Default for ServerConfig {
+    fn default() -> Self {
+        Self {
+            id: 1,
+            name: "icecast".into(),
+            server_type: ServerType::Icecast,
+            address: "localhost".into(),
+            port: 8000,
+            username: "source".into(),
+            password: String::new(),
+            mountpoint: "stream".into(),
+            legacy_icecast: false,
+            inline_metadata: false,
+            encryption: false,
+            listeners_url: String::new(),
+            listeners_mountpoint: String::new(),
+            station_name: "My Station".into(),
+            description: String::new(),
+            genre: "Mixed".into(),
+            url: String::new(),
+            public: true,
+            trusted_certificate: false,
+            expand_variables: false,
+            whip_url: String::new(),
+            ice_server: String::new(),
+            bearer_token: String::new(),
+        }
+    }
 }
 
 impl ServerConfig {
@@ -91,6 +141,7 @@ impl ServerConfig {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EncoderConfig {
     pub id: u64,
     pub name: String,
@@ -105,7 +156,26 @@ pub struct EncoderConfig {
     pub profile: String,
 }
 
+impl Default for EncoderConfig {
+    fn default() -> Self {
+        Self {
+            id: 1,
+            name: "MP3 Encoder".into(),
+            codec: Codec::Mp3,
+            bitrate_kbps: 128,
+            sample_rate: 44_100,
+            channels: 2,
+            encoding_mode: "CBR".into(),
+            afterburner: true,
+            manual_bandwidth: false,
+            bandwidth_hz: 20_000,
+            profile: "Auto".into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Station {
     pub id: u64,
     pub name: String,
@@ -113,12 +183,26 @@ pub struct Station {
     pub encoder_id: u64,
 }
 
+impl Default for Station {
+    fn default() -> Self {
+        Self {
+            id: 1,
+            name: "Station #1".into(),
+            server_id: 1,
+            encoder_id: 1,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AudioSettings {
     pub sample_rate: u32,
     pub buffer_ms: u32,
     pub input_1: String,
     pub input_2: String,
+    pub input_1_id: String,
+    pub input_2_id: String,
     pub monitor: String,
     pub input_1_left: u8,
     pub input_1_right: u8,
@@ -130,6 +214,7 @@ pub struct AudioSettings {
     pub input_2_mono: bool,
     pub stream_channels: String,
     pub record_channels: String,
+    pub remember_by: String,
     pub auto_duck: bool,
     pub duck_source: String,
     pub duck_threshold_db: f32,
@@ -142,11 +227,49 @@ pub struct AudioSettings {
     pub silence_duration_s: f32,
 }
 
+impl Default for AudioSettings {
+    fn default() -> Self {
+        Self {
+            sample_rate: 48_000,
+            buffer_ms: 50,
+            input_1: "Default input".into(),
+            input_2: "Disabled".into(),
+            input_1_id: String::new(),
+            input_2_id: String::new(),
+            monitor: "Default output".into(),
+            input_1_left: 1,
+            input_1_right: 2,
+            input_2_left: 1,
+            input_2_right: 2,
+            monitor_left: 1,
+            monitor_right: 2,
+            input_1_mono: false,
+            input_2_mono: false,
+            stream_channels: "Stereo".into(),
+            record_channels: "Stereo".into(),
+            remember_by: "Name".into(),
+            auto_duck: false,
+            duck_source: "Primary input".into(),
+            duck_threshold_db: -24.0,
+            duck_amount_db: 18.0,
+            duck_attack_ms: 5,
+            duck_release_ms: 100,
+            signal_threshold_db: -50.0,
+            signal_duration_s: 0.1,
+            silence_threshold_db: -50.0,
+            silence_duration_s: 5.0,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct StreamSettings {
     pub auto_start: bool,
     pub start_on_signal: bool,
     pub stop_on_silence: bool,
+    pub start_signal_s: f32,
+    pub stop_silence_s: f32,
     pub show_listeners: bool,
     pub listener_refresh_s: u32,
     pub reconnect_delay_s: f32,
@@ -156,9 +279,37 @@ pub struct StreamSettings {
     pub play_intro: bool,
     pub play_outro: bool,
     pub mute_other_sources: bool,
+    pub delay_enabled: bool,
+    pub delay_s: f32,
+    pub delay_unit: String,
+}
+
+impl Default for StreamSettings {
+    fn default() -> Self {
+        Self {
+            auto_start: false,
+            start_on_signal: false,
+            stop_on_silence: false,
+            start_signal_s: 2.0,
+            stop_silence_s: 5.0,
+            show_listeners: true,
+            listener_refresh_s: 3,
+            reconnect_delay_s: 1.0,
+            reconnect_mode: "Normal".into(),
+            intro_file: PathBuf::new(),
+            outro_file: PathBuf::new(),
+            play_intro: false,
+            play_outro: false,
+            mute_other_sources: false,
+            delay_enabled: false,
+            delay_s: 10.0,
+            delay_unit: "Seconds".into(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct RecordingSettings {
     pub encoder_id: u64,
     pub folder: PathBuf,
@@ -172,12 +323,42 @@ pub struct RecordingSettings {
     pub auto_stop_disconnected: bool,
     pub start_on_signal: bool,
     pub stop_on_silence: bool,
+    pub start_signal_s: f32,
+    pub stop_silence_s: f32,
     pub confirm_stop_shortcut: bool,
     pub auto_delete: bool,
     pub delete_older_days: u32,
 }
 
+impl Default for RecordingSettings {
+    fn default() -> Self {
+        let folder = dirs::audio_dir()
+            .unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")))
+            .join("BUTTno recordings");
+        Self {
+            encoder_id: 6,
+            folder,
+            filename_pattern: "rec_%Y%m%d_%H%M%S.wav".into(),
+            split_minutes: 0,
+            sync_split_to_hour: false,
+            overwrite: false,
+            auto_start_launch: false,
+            auto_start_connecting: false,
+            auto_start_connected: false,
+            auto_stop_disconnected: true,
+            start_on_signal: false,
+            stop_on_silence: false,
+            start_signal_s: 2.0,
+            stop_silence_s: 5.0,
+            confirm_stop_shortcut: true,
+            auto_delete: false,
+            delete_older_days: 30,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SongSettings {
     pub update_interval_s: u32,
     pub update_on_change: bool,
@@ -186,9 +367,44 @@ pub struct SongSettings {
     pub fallback_title: String,
     pub remove_parentheses: bool,
     pub uppercase: bool,
+    pub read_last_line: bool,
+    pub file_enabled: bool,
+    pub file_path: PathBuf,
+    pub url_enabled: bool,
+    pub url: String,
+    pub player_enabled: bool,
+    pub player: String,
+    pub delay_s: u32,
+    pub prefix: String,
+    pub suffix: String,
+}
+
+impl Default for SongSettings {
+    fn default() -> Self {
+        Self {
+            update_interval_s: 10,
+            update_on_change: true,
+            protocol: "ICY".into(),
+            fallback_artist: String::new(),
+            fallback_title: String::new(),
+            remove_parentheses: false,
+            uppercase: false,
+            read_last_line: false,
+            file_enabled: false,
+            file_path: PathBuf::new(),
+            url_enabled: false,
+            url: String::new(),
+            player_enabled: false,
+            player: "Music".into(),
+            delay_s: 0,
+            prefix: String::new(),
+            suffix: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PlayerSettings {
     pub auto_crossfade: bool,
     pub crossfade_s: f32,
@@ -198,7 +414,21 @@ pub struct PlayerSettings {
     pub gapless: bool,
 }
 
+impl Default for PlayerSettings {
+    fn default() -> Self {
+        Self {
+            auto_crossfade: false,
+            crossfade_s: 10.0,
+            repeat_show: false,
+            sequential: true,
+            monitor_device: "Default output".into(),
+            gapless: true,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NetworkSettings {
     pub enabled: bool,
     pub port: u16,
@@ -207,15 +437,172 @@ pub struct NetworkSettings {
     pub token: String,
 }
 
+impl Default for NetworkSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            port: 1256,
+            allow_remote: false,
+            require_token: false,
+            token: "change-me".into(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash, Serialize, Deserialize)]
+pub enum MidiCommand {
+    #[default]
+    StartStopBroadcast,
+    StartBroadcast,
+    StopBroadcast,
+    StartStopRecording,
+    StartRecording,
+    StopRecording,
+    MasterGain,
+    StreamingGain,
+    RecordingGain,
+    PrimaryDeviceGain,
+    SecondaryDeviceGain,
+    Crossfader,
+    MutePrimary,
+    MuteSecondary,
+}
+
+impl MidiCommand {
+    pub const ALL: [Self; 14] = [
+        Self::StartStopBroadcast,
+        Self::StartBroadcast,
+        Self::StopBroadcast,
+        Self::StartStopRecording,
+        Self::StartRecording,
+        Self::StopRecording,
+        Self::MasterGain,
+        Self::StreamingGain,
+        Self::RecordingGain,
+        Self::PrimaryDeviceGain,
+        Self::SecondaryDeviceGain,
+        Self::Crossfader,
+        Self::MutePrimary,
+        Self::MuteSecondary,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::StartStopBroadcast => "Start/Stop broadcasting",
+            Self::StartBroadcast => "Start broadcasting",
+            Self::StopBroadcast => "Stop broadcasting",
+            Self::StartStopRecording => "Start/Stop recording",
+            Self::StartRecording => "Start recording",
+            Self::StopRecording => "Stop recording",
+            Self::MasterGain => "Master Gain",
+            Self::StreamingGain => "Streaming Gain",
+            Self::RecordingGain => "Recording Gain",
+            Self::PrimaryDeviceGain => "Primary Device Gain",
+            Self::SecondaryDeviceGain => "Secondary Device Gain",
+            Self::Crossfader => "Cross fader",
+            Self::MutePrimary => "Mute/Unmute Primary Device",
+            Self::MuteSecondary => "Mute/Unmute Secondary Device",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum MidiCcMode {
+    #[default]
+    Absolute,
+    SoftTakeover,
+    RelativeTwosComplement,
+    RelativeBinaryOffset,
+}
+
+impl MidiCcMode {
+    pub const ALL: [Self; 4] = [
+        Self::Absolute,
+        Self::SoftTakeover,
+        Self::RelativeTwosComplement,
+        Self::RelativeBinaryOffset,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Absolute => "Absolute",
+            Self::SoftTakeover => "Absolute (soft takeover)",
+            Self::RelativeTwosComplement => "Relative (two's complement)",
+            Self::RelativeBinaryOffset => "Relative (binary offset)",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum MidiMessageType {
+    #[default]
+    Cc,
+    NoteOn,
+}
+
+impl MidiMessageType {
+    pub const ALL: [Self; 2] = [Self::Cc, Self::NoteOn];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cc => "CC",
+            Self::NoteOn => "Note On",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MidiMapping {
+    pub command: MidiCommand,
+    pub enabled: bool,
+    pub channel: u8,
+    pub cc: u8,
+    pub msg_type: MidiMessageType,
+    pub mode: MidiCcMode,
+}
+
+impl Default for MidiMapping {
+    fn default() -> Self {
+        Self {
+            command: MidiCommand::StartStopBroadcast,
+            enabled: false,
+            channel: 0,
+            cc: 0,
+            msg_type: MidiMessageType::Cc,
+            mode: MidiCcMode::Absolute,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MidiSettings {
     pub enabled: bool,
     pub device: String,
     pub learn_mode: bool,
-    pub mappings: Vec<String>,
+    pub mappings: Vec<MidiMapping>,
+}
+
+impl Default for MidiSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            device: String::new(),
+            learn_mode: false,
+            mappings: MidiCommand::ALL
+                .iter()
+                .map(|command| MidiMapping {
+                    command: *command,
+                    ..MidiMapping::default()
+                })
+                .collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ButtLinkSettings {
     pub enabled: bool,
     pub host: String,
@@ -225,7 +612,21 @@ pub struct ButtLinkSettings {
     pub password: String,
 }
 
+impl Default for ButtLinkSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            host: "localhost".into(),
+            port: 5999,
+            room: String::new(),
+            username: String::new(),
+            password: String::new(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NotificationSettings {
     pub connect: bool,
     pub disconnect: bool,
@@ -234,12 +635,43 @@ pub struct NotificationSettings {
     pub sound: bool,
 }
 
+impl Default for NotificationSettings {
+    fn default() -> Self {
+        Self {
+            connect: true,
+            disconnect: true,
+            recording: true,
+            errors: true,
+            sound: false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SecuritySettings {
     pub lock_while_streaming: bool,
     pub require_password: bool,
     pub password: String,
     pub hide_passwords: bool,
+}
+
+impl Default for SecuritySettings {
+    fn default() -> Self {
+        Self {
+            lock_while_streaming: false,
+            require_password: false,
+            password: String::new(),
+            hide_passwords: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+#[derive(Default)]
+pub struct TlsSettings {
+    pub ca_path: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -261,27 +693,68 @@ impl ThemePreference {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MiscSettings {
-    #[serde(default)]
     pub theme: ThemePreference,
     pub start_minimized: bool,
     pub confirm_quit: bool,
     pub check_updates: bool,
     pub language: String,
     pub log_level: String,
+    pub display_color: String,
+    pub vu_style: String,
+    pub scale_percent: u32,
+    pub attach_settings: bool,
+    pub always_on_top: bool,
+    pub remember_position: bool,
+    pub hide_log_on_start: bool,
+    pub cycle_display_5s: bool,
+    pub disable_gain_control: bool,
+    pub always_show_vu_tabs: bool,
+}
+
+impl Default for MiscSettings {
+    fn default() -> Self {
+        Self {
+            theme: ThemePreference::System,
+            start_minimized: false,
+            confirm_quit: true,
+            check_updates: true,
+            language: "English".into(),
+            log_level: "Info".into(),
+            display_color: "#0a84ff".into(),
+            vu_style: "Solid".into(),
+            scale_percent: 100,
+            attach_settings: false,
+            always_on_top: false,
+            remember_position: false,
+            hide_log_on_start: false,
+            cycle_display_5s: false,
+            disable_gain_control: false,
+            always_show_vu_tabs: true,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DspSettings {
     pub master_gain_db: f32,
     pub eq: [f32; 10],
+    pub eq_stream: bool,
+    pub eq_record: bool,
     pub compressor_enabled: bool,
+    pub compressor_stream: bool,
+    pub compressor_record: bool,
     pub compressor_threshold_db: f32,
     pub compressor_ratio: f32,
     pub compressor_attack_ms: f32,
     pub compressor_release_ms: f32,
     pub compressor_makeup_db: f32,
+    pub aggressive_mode: bool,
     pub limiter_enabled: bool,
+    pub limiter_stream: bool,
+    pub limiter_record: bool,
     pub limiter_ceiling_db: f32,
     pub limiter_attack_ms: f32,
     pub limiter_release_ms: f32,
@@ -291,14 +764,21 @@ impl Default for DspSettings {
     fn default() -> Self {
         Self {
             master_gain_db: 0.0,
-            eq: [3.5, 6.5, 5.0, 0.0, 2.5, 3.5, 6.0, 4.5, 4.0, 0.0],
+            eq: [0.0; 10],
+            eq_stream: true,
+            eq_record: true,
             compressor_enabled: true,
+            compressor_stream: true,
+            compressor_record: true,
             compressor_threshold_db: -3.3,
             compressor_ratio: 4.0,
             compressor_attack_ms: 1.0,
             compressor_release_ms: 50.0,
             compressor_makeup_db: 0.0,
+            aggressive_mode: false,
             limiter_enabled: true,
+            limiter_stream: true,
+            limiter_record: true,
             limiter_ceiling_db: -0.5,
             limiter_attack_ms: 0.1,
             limiter_release_ms: 10.0,
@@ -307,11 +787,23 @@ impl Default for DspSettings {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MixerChannel {
     pub name: String,
     pub gain_db: f32,
     pub muted: bool,
     pub monitor: bool,
+}
+
+impl Default for MixerChannel {
+    fn default() -> Self {
+        Self {
+            name: "Channel".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -338,6 +830,7 @@ impl ScheduleAction {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ScheduledEvent {
     pub id: u64,
     pub name: String,
@@ -348,9 +841,89 @@ pub struct ScheduledEvent {
     pub last_fired: Option<String>,
 }
 
+impl Default for ScheduledEvent {
+    fn default() -> Self {
+        Self {
+            id: 1,
+            name: "Event #1".into(),
+            action: ScheduleAction::StartStreaming,
+            time: "00:00".into(),
+            days: [true; 7],
+            enabled: true,
+            last_fired: None,
+        }
+    }
+}
+
+pub const MIXER_INPUT_1: usize = 0;
+pub const MIXER_INPUT_2: usize = 1;
+pub const MIXER_PLAYER: usize = 2;
+pub const MIXER_STREAMING: usize = 4;
+pub const MIXER_RECORDING: usize = 5;
+pub const MIXER_MASTER: usize = 7;
+
+pub fn default_mixer() -> Vec<MixerChannel> {
+    vec![
+        MixerChannel {
+            name: "Input 1".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: true,
+        },
+        MixerChannel {
+            name: "Input 2".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: true,
+        },
+        MixerChannel {
+            name: "Audio Player".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: false,
+        },
+        MixerChannel {
+            name: "BUTTno Link".into(),
+            gain_db: 0.0,
+            muted: true,
+            monitor: true,
+        },
+        MixerChannel {
+            name: "Streaming".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: true,
+        },
+        MixerChannel {
+            name: "Recording".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: false,
+        },
+        MixerChannel {
+            name: "Monitor".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: false,
+        },
+        MixerChannel {
+            name: "Master Gain".into(),
+            gain_db: 0.0,
+            muted: false,
+            monitor: false,
+        },
+    ]
+}
+
+fn legacy_version() -> u32 {
+    0
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    #[serde(default = "legacy_version")]
+    pub config_version: u32,
     pub servers: Vec<ServerConfig>,
     pub encoders: Vec<EncoderConfig>,
     pub stations: Vec<Station>,
@@ -365,6 +938,7 @@ pub struct Config {
     pub butt_link: ButtLinkSettings,
     pub notifications: NotificationSettings,
     pub security: SecuritySettings,
+    pub tls: TlsSettings,
     pub misc: MiscSettings,
     pub dsp: DspSettings,
     pub mixer: Vec<MixerChannel>,
@@ -373,50 +947,20 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        let folder = dirs::audio_dir()
-            .unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")))
-            .join("BUTTno recordings");
         Self {
+            config_version: 1,
             servers: vec![
                 ServerConfig {
                     id: 1,
                     name: "icecast".into(),
                     server_type: ServerType::Icecast,
-                    address: "localhost".into(),
-                    port: 8000,
-                    username: "source".into(),
-                    password: String::new(),
-                    mountpoint: "stream".into(),
-                    legacy_icecast: false,
-                    inline_metadata: false,
-                    encryption: false,
-                    listeners_url: String::new(),
-                    listeners_mountpoint: String::new(),
-                    station_name: "My Station".into(),
-                    description: String::new(),
-                    genre: "Mixed".into(),
-                    url: String::new(),
-                    public: true,
+                    ..ServerConfig::default()
                 },
                 ServerConfig {
                     id: 2,
                     name: "shoutcast".into(),
                     server_type: ServerType::Shoutcast,
-                    address: "localhost".into(),
-                    port: 8000,
-                    username: "source".into(),
-                    password: String::new(),
-                    mountpoint: "stream".into(),
-                    legacy_icecast: false,
-                    inline_metadata: false,
-                    encryption: false,
-                    listeners_url: String::new(),
-                    listeners_mountpoint: String::new(),
-                    station_name: "My Station".into(),
-                    description: String::new(),
-                    genre: "Mixed".into(),
-                    url: String::new(),
-                    public: true,
+                    ..ServerConfig::default()
                 },
             ],
             encoders: vec![
@@ -428,10 +972,8 @@ impl Default for Config {
                     sample_rate: 44_100,
                     channels: 2,
                     encoding_mode: "CBR".into(),
-                    afterburner: true,
-                    manual_bandwidth: false,
-                    bandwidth_hz: 20_000,
                     profile: "Auto".into(),
+                    ..EncoderConfig::default()
                 },
                 EncoderConfig {
                     id: 2,
@@ -441,10 +983,8 @@ impl Default for Config {
                     sample_rate: 48_000,
                     channels: 2,
                     encoding_mode: "CBR".into(),
-                    afterburner: true,
-                    manual_bandwidth: false,
-                    bandwidth_hz: 20_000,
-                    profile: "Auto".into(),
+                    profile: "LC".into(),
+                    ..EncoderConfig::default()
                 },
                 EncoderConfig {
                     id: 3,
@@ -454,10 +994,8 @@ impl Default for Config {
                     sample_rate: 48_000,
                     channels: 2,
                     encoding_mode: "CBR".into(),
-                    afterburner: true,
-                    manual_bandwidth: false,
-                    bandwidth_hz: 20_000,
                     profile: "Auto".into(),
+                    ..EncoderConfig::default()
                 },
                 EncoderConfig {
                     id: 4,
@@ -466,11 +1004,9 @@ impl Default for Config {
                     bitrate_kbps: 128,
                     sample_rate: 48_000,
                     channels: 2,
-                    encoding_mode: "CBR".into(),
-                    afterburner: true,
-                    manual_bandwidth: false,
-                    bandwidth_hz: 20_000,
+                    encoding_mode: "VBR".into(),
                     profile: "Auto".into(),
+                    ..EncoderConfig::default()
                 },
                 EncoderConfig {
                     id: 5,
@@ -480,10 +1016,8 @@ impl Default for Config {
                     sample_rate: 48_000,
                     channels: 2,
                     encoding_mode: "Lossless".into(),
-                    afterburner: false,
-                    manual_bandwidth: false,
-                    bandwidth_hz: 20_000,
                     profile: "Auto".into(),
+                    ..EncoderConfig::default()
                 },
                 EncoderConfig {
                     id: 6,
@@ -493,10 +1027,8 @@ impl Default for Config {
                     sample_rate: 48_000,
                     channels: 2,
                     encoding_mode: "PCM".into(),
-                    afterburner: false,
-                    manual_bandwidth: false,
-                    bandwidth_hz: 20_000,
                     profile: "Auto".into(),
+                    ..EncoderConfig::default()
                 },
             ],
             stations: vec![
@@ -513,175 +1045,21 @@ impl Default for Config {
                     encoder_id: 1,
                 },
             ],
-            current_song: "Sia - Unstoppable".into(),
-            audio: AudioSettings {
-                sample_rate: 48_000,
-                buffer_ms: 50,
-                input_1: "Default input".into(),
-                input_2: "Default input".into(),
-                monitor: "Default output".into(),
-                input_1_left: 1,
-                input_1_right: 1,
-                input_2_left: 1,
-                input_2_right: 1,
-                monitor_left: 1,
-                monitor_right: 2,
-                input_1_mono: false,
-                input_2_mono: false,
-                stream_channels: "Stereo".into(),
-                record_channels: "Stereo".into(),
-                auto_duck: false,
-                duck_source: "Audio Player".into(),
-                duck_threshold_db: -24.0,
-                duck_amount_db: 18.0,
-                duck_attack_ms: 5,
-                duck_release_ms: 100,
-                signal_threshold_db: -50.0,
-                signal_duration_s: 0.1,
-                silence_threshold_db: -50.0,
-                silence_duration_s: 5.0,
-            },
-            stream: StreamSettings {
-                auto_start: false,
-                start_on_signal: false,
-                stop_on_silence: false,
-                show_listeners: true,
-                listener_refresh_s: 10,
-                reconnect_delay_s: 1.0,
-                reconnect_mode: "Normal".into(),
-                intro_file: PathBuf::new(),
-                outro_file: PathBuf::new(),
-                play_intro: false,
-                play_outro: false,
-                mute_other_sources: false,
-            },
-            recording: RecordingSettings {
-                encoder_id: 6,
-                folder,
-                filename_pattern: "rec_%Y%m%d_%H_%M_%S.wav".into(),
-                split_minutes: 60,
-                sync_split_to_hour: false,
-                overwrite: false,
-                auto_start_launch: false,
-                auto_start_connecting: false,
-                auto_start_connected: true,
-                auto_stop_disconnected: true,
-                start_on_signal: false,
-                stop_on_silence: false,
-                confirm_stop_shortcut: true,
-                auto_delete: false,
-                delete_older_days: 30,
-            },
-            song: SongSettings {
-                update_interval_s: 10,
-                update_on_change: true,
-                protocol: "ICY".into(),
-                fallback_artist: String::new(),
-                fallback_title: String::new(),
-                remove_parentheses: false,
-                uppercase: false,
-            },
-            player: PlayerSettings {
-                auto_crossfade: false,
-                crossfade_s: 10.0,
-                repeat_show: false,
-                sequential: true,
-                monitor_device: "Default output".into(),
-                gapless: true,
-            },
-            network: NetworkSettings {
-                enabled: false,
-                port: 1256,
-                allow_remote: false,
-                require_token: true,
-                token: "change-me".into(),
-            },
-            midi: MidiSettings {
-                enabled: false,
-                device: String::new(),
-                learn_mode: false,
-                mappings: Vec::new(),
-            },
-            butt_link: ButtLinkSettings {
-                enabled: false,
-                host: "localhost".into(),
-                port: 5999,
-                room: String::new(),
-                username: String::new(),
-                password: String::new(),
-            },
-            notifications: NotificationSettings {
-                connect: true,
-                disconnect: true,
-                recording: true,
-                errors: true,
-                sound: false,
-            },
-            security: SecuritySettings {
-                lock_while_streaming: false,
-                require_password: false,
-                password: String::new(),
-                hide_passwords: true,
-            },
-            misc: MiscSettings {
-                theme: ThemePreference::System,
-                start_minimized: false,
-                confirm_quit: true,
-                check_updates: true,
-                language: "English".into(),
-                log_level: "Info".into(),
-            },
+            current_song: String::new(),
+            audio: AudioSettings::default(),
+            stream: StreamSettings::default(),
+            recording: RecordingSettings::default(),
+            song: SongSettings::default(),
+            player: PlayerSettings::default(),
+            network: NetworkSettings::default(),
+            midi: MidiSettings::default(),
+            butt_link: ButtLinkSettings::default(),
+            notifications: NotificationSettings::default(),
+            security: SecuritySettings::default(),
+            tls: TlsSettings::default(),
+            misc: MiscSettings::default(),
             dsp: DspSettings::default(),
-            mixer: vec![
-                MixerChannel {
-                    name: "Input 1".into(),
-                    gain_db: 0.0,
-                    muted: true,
-                    monitor: true,
-                },
-                MixerChannel {
-                    name: "Input 2".into(),
-                    gain_db: -11.7,
-                    muted: true,
-                    monitor: true,
-                },
-                MixerChannel {
-                    name: "Audio Player".into(),
-                    gain_db: -5.7,
-                    muted: true,
-                    monitor: false,
-                },
-                MixerChannel {
-                    name: "BUTTno Link".into(),
-                    gain_db: 0.0,
-                    muted: false,
-                    monitor: true,
-                },
-                MixerChannel {
-                    name: "Streaming".into(),
-                    gain_db: 8.1,
-                    muted: true,
-                    monitor: true,
-                },
-                MixerChannel {
-                    name: "Recording".into(),
-                    gain_db: 0.0,
-                    muted: true,
-                    monitor: false,
-                },
-                MixerChannel {
-                    name: "Monitor".into(),
-                    gain_db: -1.0,
-                    muted: true,
-                    monitor: false,
-                },
-                MixerChannel {
-                    name: "Master Gain".into(),
-                    gain_db: 0.0,
-                    muted: false,
-                    monitor: false,
-                },
-            ],
+            mixer: default_mixer(),
             scheduler: Vec::new(),
         }
     }
@@ -689,6 +1067,9 @@ impl Default for Config {
 
 impl Config {
     pub fn path() -> PathBuf {
+        if let Some(path) = CONFIG_PATH.get() {
+            return path.clone();
+        }
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("BUTTno")
@@ -705,9 +1086,69 @@ impl Config {
                     .join("config.json"),
             )
         });
-        match text {
+        let mut config: Self = match text {
             Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
             Err(_) => Self::default(),
+        };
+        config.normalize();
+        config
+    }
+
+    pub fn normalize(&mut self) {
+        if self.config_version == 0 {
+            self.config_version = 1;
+            for index in [0, 1, 2, 4, 5] {
+                if let Some(channel) = self.mixer.get_mut(index) {
+                    channel.muted = false;
+                }
+            }
+            if self.audio.input_2.eq_ignore_ascii_case("Default input") {
+                self.audio.input_2 = "Disabled".into();
+            }
+        }
+        let default = Self::default();
+        if self.mixer.len() < default.mixer.len() {
+            self.mixer
+                .resize(default.mixer.len(), MixerChannel::default());
+            for (index, channel) in default.mixer.into_iter().enumerate() {
+                if self.mixer[index].name.is_empty() || self.mixer[index].name == "Channel" {
+                    self.mixer[index].name = channel.name;
+                }
+            }
+        }
+        if self.misc.display_color.is_empty()
+            || self.misc.display_color.eq_ignore_ascii_case("#00e5ff")
+            || self.misc.display_color.eq_ignore_ascii_case("#4da3ff")
+        {
+            self.misc.display_color = "#0a84ff".into();
+        }
+        if self.stream.delay_unit.is_empty() {
+            self.stream.delay_unit = "Seconds".into();
+        }
+        if self.stream.delay_s > 600.0 {
+            self.stream.delay_s = 600.0;
+        }
+        if self.midi.mappings.is_empty() {
+            self.midi = MidiSettings::default();
+        }
+        for command in MidiCommand::ALL {
+            if !self
+                .midi
+                .mappings
+                .iter()
+                .any(|mapping| mapping.command == command)
+            {
+                self.midi.mappings.push(MidiMapping {
+                    command,
+                    ..MidiMapping::default()
+                });
+            }
+        }
+        if self.encoders.is_empty() {
+            self.encoders = default.encoders;
+        }
+        if self.servers.is_empty() {
+            self.servers = default.servers;
         }
     }
 
@@ -740,10 +1181,12 @@ pub enum SettingsPage {
     AudioPlayer,
     NetworkControl,
     MidiControl,
-    ButtLink,
+    Tls,
     Notifications,
     Security,
     Misc,
+    Updates,
+    ButtLink,
 }
 
 impl SettingsPage {
@@ -757,24 +1200,60 @@ impl SettingsPage {
             Self::AudioPlayer => "Audio Player",
             Self::NetworkControl => "Network Control",
             Self::MidiControl => "MIDI Control",
-            Self::ButtLink => "BUTTno Link",
+            Self::Tls => "TLS",
             Self::Notifications => "Notifications",
             Self::Security => "Security",
             Self::Misc => "Misc",
+            Self::Updates => "Updates",
+            Self::ButtLink => "BUTTno Link",
         }
     }
 
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 14] = [
         Self::Audio,
         Self::Stream,
         Self::Record,
         Self::SongUpdate,
         Self::SongProtocol,
         Self::AudioPlayer,
+        Self::NetworkControl,
+        Self::MidiControl,
+        Self::Tls,
         Self::Notifications,
         Self::Security,
         Self::Misc,
+        Self::Updates,
+        Self::ButtLink,
     ];
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct WindowState {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+pub fn window_state_path() -> PathBuf {
+    Config::path()
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .join("window.json")
+}
+
+pub fn load_window_state() -> Option<WindowState> {
+    let text = fs::read_to_string(window_state_path()).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub fn save_window_state(state: WindowState) {
+    if let Some(parent) = window_state_path().parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string(&state) {
+        let _ = fs::write(window_state_path(), text);
+    }
 }
 
 #[cfg(test)]
@@ -793,5 +1272,39 @@ mod tests {
         let json = serde_json::to_string(&config).expect("serialize config");
         let restored: Config = serde_json::from_str(&json).expect("deserialize config");
         assert_eq!(restored.misc.theme, ThemePreference::Light);
+    }
+
+    #[test]
+    fn legacy_config_loads_with_defaults() {
+        let json = r#"{"current_song":"Old","servers":[{"id":1,"name":"s","server_type":"Icecast","address":"a","port":8000,"username":"source","password":"","mountpoint":"/m","legacy_icecast":false,"inline_metadata":false,"encryption":false,"listeners_url":"","listeners_mountpoint":"","station_name":"n","description":"","genre":"g","url":"","public":true}],"mixer":[{"name":"Input 1","gain_db":0.0,"muted":false,"monitor":true}]}"#;
+        let config: Config = serde_json::from_str(json).expect("legacy config");
+        assert_eq!(config.current_song, "Old");
+        assert_eq!(config.stream.reconnect_mode, "Normal");
+        assert!(config.dsp.compressor_enabled);
+        assert_eq!(config.midi.mappings.len(), MidiCommand::ALL.len());
+    }
+
+    #[test]
+    fn migrates_old_config_mutes_and_secondary_input() {
+        let mut config = Config {
+            config_version: 0,
+            ..Config::default()
+        };
+        for index in [0, 1, 2, 4, 5] {
+            config.mixer[index].muted = true;
+        }
+        config.audio.input_2 = "Default input".into();
+        config.normalize();
+        assert_eq!(config.config_version, 1);
+        for index in [0, 1, 2, 4, 5] {
+            assert!(!config.mixer[index].muted);
+        }
+        assert_eq!(config.audio.input_2, "Disabled");
+    }
+
+    #[test]
+    fn midi_has_all_commands() {
+        let config = Config::default();
+        assert_eq!(config.midi.mappings.len(), MidiCommand::ALL.len());
     }
 }

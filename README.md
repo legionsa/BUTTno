@@ -1,47 +1,185 @@
+<p align="center">
+  <img src="assets/icon.png" width="128" alt="BUTTno app icon" />
+</p>
+
 # BUTTno
 
-BUTTno is an independent Rust desktop application for internet radio monitoring, streaming, and recording. It is built with `eframe` and `egui`, uses native audio capture through `cpal`, and supports Icecast/Shoutcast source streaming with MP3 or WAV output.
+[![Release](https://img.shields.io/badge/release-v0.2.0-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/legionsa/BUTTno/total?style=flat-square)](https://github.com/legionsa/BUTTno/releases)
+
+[![Download for macOS](https://img.shields.io/badge/download-macOS%20DMG-0a84ff?style=flat-square&logo=apple&logoColor=white)](#download)
+[![Download for Windows](https://img.shields.io/badge/download-Windows%20exe-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
+
+BUTTno is an independent Rust desktop application for internet radio broadcasting, streaming, and recording. It is built with `eframe` and `egui`, captures audio with `cpal`, and implements the BUTT 1.47 feature set in its own Rust codebase, plus a broadcast delay safety feature inspired by OBS.
 
 BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not include BUTTM source code, binaries, icons, screenshots, manuals, or other proprietary assets.
 
+## Download
+
+| Platform | Download | Size | SHA-256 |
+| --- | --- | --- | --- |
+| macOS Apple Silicon | [BUTTno-0.2.0.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.2.0.dmg) | 11,813,376 bytes (11 MB) | `fb830f2f702bbb845aebfc1c524f3ccaf9088056edcc8231074ef657f1c4e81c` |
+| Windows x64 | [BUTTno-0.2.0-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.2.0-windows-x64.exe) | 27,678,720 bytes (26 MB) | `2118071ce907f5e29e789e68418d0e6b0acdcca12ec905e818970ee21569f2ce` |
+| Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
+| Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
+
+Local build artifacts are also written to [`dist/`](dist/):
+
+- `dist/BUTTno-0.2.0.dmg`
+- `dist/BUTTno-0.2.0-windows-x64.exe`
+- `dist/SHA256SUMS.txt`
+- `dist/updates.json`
+
+### Verify SHA-256
+
+```text
+fb830f2f702bbb845aebfc1c524f3ccaf9088056edcc8231074ef657f1c4e81c  BUTTno-0.2.0.dmg
+2118071ce907f5e29e789e68418d0e6b0acdcca12ec905e818970ee21569f2ce  BUTTno-0.2.0-windows-x64.exe
+```
+
+macOS:
+
+```bash
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+Windows (Command Prompt or PowerShell):
+
+```bat
+certutil -hashfile BUTTno-0.2.0-windows-x64.exe SHA256
+```
+
 ## Status
 
-Version 0.1.0 is a functional prototype focused on core radio workflows. The main window, station/server/encoder managers, audio player, mixer, effects, scheduler, recording, persistent configuration, and light/dark themes are implemented.
+Version 0.2.0 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+
+## Broadcast delay (accident safety)
+
+The **Broadcast Delay** panel on the main window delays the outgoing streaming path while recording stays live. The value can be entered in seconds or minutes with the unit dropdown next to the number. Buffer status follows the selected unit (for example `Buffer 0.0 / 2.0 min`).
+
+- **Enable** + delay value with a **Seconds / Minutes** dropdown (up to 600 seconds or 10 minutes): arms the delay buffer.
+- **CUT**: discards the buffered audio immediately. Listeners hear silence while the delay refills with post-cut audio, so the accident is never broadcast. The delay remains armed afterwards.
+- **Go live**: drops the delay immediately and broadcasts live.
+- **Re-arm**: restarts the delay from a clean buffer, silently refilling first.
+- **Mute**: mutes the outgoing stream while leaving the pipeline running.
+
+The delay also works from the command line:
+
+```bash
+buttno -D 10        # set a 10 second broadcast delay
+buttno -C           # cut the delayed broadcast buffer
+```
+
+## Updater (GitHub manifest)
+
+Open **Settings > Updates** to check for updates, or let BUTTno check on startup. The hardcoded manifest URL is:
+
+```text
+https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json
+```
+
+The manifest contains the latest version, release notes, publish date, and platform downloads:
+
+```json
+{
+  "version": "0.2.0",
+  "pub_date": "2026-12-29",
+  "notes": "Release notes shown in Settings > Updates.",
+  "platforms": {
+    "macos": {
+      "name": "BUTTno-0.2.0.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.2.0/BUTTno-0.2.0.dmg",
+      "sha256": "fb830f2f702bbb845aebfc1c524f3ccaf9088056edcc8231074ef657f1c4e81c",
+      "size": 11813376
+    },
+    "windows": {
+      "name": "BUTTno-0.2.0-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.2.0/BUTTno-0.2.0-windows-x64.exe",
+      "sha256": "2118071ce907f5e29e789e68418d0e6b0acdcca12ec905e818970ee21569f2ce",
+      "size": 27678720
+    }
+  }
+}
+```
+
+When a newer version is found, **Download update** downloads the platform asset to `Downloads/BUTTno Updates`, verifies its SHA-256 checksum and byte size, and refuses the file on any mismatch. **Open installer** opens the verified DMG on macOS or the verified exe on Windows. The manifest URL is fixed to the official GitHub repository and is not editable in the app.
+
+To publish a release, upload the DMG, exe, and `SHA256SUMS.txt` to the GitHub release, then update `updates.json` on `main` with the new version, notes, sizes, and SHA-256 values.
+
+## Permissions to stream
+
+### macOS
+
+The app bundle declares the required privacy keys in `Info.plist`:
+
+- `NSMicrophoneUsageDescription`: capture audio for streaming and recording.
+- `NSLocalNetworkUsageDescription`: streams, listener statistics, and remote control on the local network.
+- `NSAppleEventsUsageDescription`: reads the current track from Music, Spotify, or Vox when player metadata is enabled.
+
+On first capture, macOS prompts for microphone access. This release was launched from the packaged bundle and verified: the main level meter captured live input and no audio warning was shown. The local command server listens on `127.0.0.1:1256`. Outgoing connections to Icecast, Shoutcast, and WHIP do not need an extra macOS permission; enabling **Allow remote hosts** can trigger the Local Network prompt.
+
+If the input level stays at silence, open **Settings > Audio > Streaming permissions** and click **Open Microphone settings**, or go to **System Settings > Privacy & Security > Microphone** and enable BUTTno. Player metadata additionally requires **Automation** permission for Music, Spotify, or Vox. The packaged app is ad-hoc signed; Gatekeeper may require right-click **Open** because it is not notarized.
+
+### Windows
+
+Enable **Settings > Privacy & security > Microphone > Let desktop apps access your microphone**. The Windows build is a GUI-subsystem x64 executable with the BUTTno icon, version resource, and DPI-awareness manifest embedded. It is not Authenticode signed with a commercial certificate, so Windows SmartScreen may warn on first launch; verify the SHA-256 checksum before running.
 
 ## Implemented
 
-- Icecast and Shoutcast streaming
-- MP3 streaming and WAV streaming/recording
-- Microphone capture and live level meter
-- Current-song metadata updates
-- Station, server, and encoder managers
-- Dual-deck local audio player, show list, library, soundboard
-- Mixer, built-in compressor/limiter/master gain
-- Scheduler and persistent JSON config
-- System, light, and dark themes
+- **Main window**: full-height sidebar navigation with Hugeicons, dot-matrix display with cycleable online time, data sent, recording time, data recorded and On Air state, functional Stream/Record VU meter tabs (solid/gradient), gain slider (-24..+24 dB, double-click reset, right-click numeric entry, disable option), broadcast delay controls with Seconds/Minutes dropdown, and flat station, song-source and recording panes.
+- **Interface**: macOS 27 Golden Gate layout principles (full-height sidebar, flat content plane, hairline dividers, restrained Liquid Glass style on transient windows, SF Pro and SF Mono typography, dark and light appearances, accessible contrast). All icons are Hugeicons Stroke Rounded SVGs under the MIT license (see `assets/icons/LICENSE.md`).
+- **App icon**: original glassmorphic squircle icon with violet broadcast waves, a glossy purple sphere, and a diagonal frosted glass capsule, stored as `assets/icon.png`, `assets/BUTTno.icns`, `assets/icon.iconset`, and `assets/BUTTno.ico`.
+- **Audio**: primary/secondary input device selection, remember device by name or ID, device rescanning, sample-rate and buffer settings, per-input channel mapping, mono/stereo stream and recording channel modes, auto ducking, independent signal-present/silent thresholds, automatic stream/recording triggers with duration timers.
+- **Mixer**: per-source faders (Input 1, Input 2, Audio Player, Streaming, Recording, Master), mute buttons, crossfader (left/right blend), live application, double-click reset.
+- **Streaming**: Icecast (PUT with SOURCE fallback), Shoutcast 1 source protocol with Shoutcast 2 password syntax (`user:password:#streamid`), WebRTC WHIP with Opus, ICE servers and bearer tokens. Auto-reconnect modes, intro/outro files, custom listener URL/mountpoint, inline ICY metadata, expanded stream infos (`%N` and date variables), SSL/TLS with per-server certificate trust/revoke and custom CA file/folder.
+- **Encoders**: MP3 (LAME), AAC-LC (pure Rust), Opus (libopus, fixed 48 kHz), Ogg Vorbis (libvorbis), FLAC and WAV. Separate encoders for streaming and recording.
+- **Song metadata**: manual update, text file (first or last line), URL polling, macOS Music/Spotify/Vox player polling, update-on-change, automatic song delay, prefix/suffix, remove parentheses, uppercase, fallbacks, ICY/Shoutcast metadata updates on connect and on change.
+- **Recording**: all codecs above, filename variables (`%N`, `%i`, and the full date/time table), collision handling, split every N minutes, sync-split to full hour, Split Now, automatic start/stop (launch, connecting, connected, disconnect, signal/silence), confirm-stop shortcut, overwrite, and automatic deletion of old recordings.
+- **DSP**: 10-band EQ (Q=2, -15..+15 dB), dynamic compressor with aggressive mode, limiter, independent Stream/Rec routing, master gain.
+- **MIDI**: CC and Note On assignments for all BUTT commands, channel (0 = all), CC/note number, learn, absolute, soft takeover, and relative modes, activity indicator.
+- **GUI settings**: display color with automatic contrast adjustment, VU mode, always-show VU tabs, 25-300% scaling, attached settings window, always-on-top, remembered window position/size, hidden log on startup, 5-second display cycling, start minimized, disabled gain control, show listeners, list update rate, confirm before quitting.
+- **Updates**: Settings > Updates page with startup check, release notes, download, SHA-256 verification, and open installer from the hardcoded GitHub manifest.
+- **Network control**: command server on port 1256 (TCP or UDP, local or remote with `-A`, disable with `-x`), binary protocol compatible with the upstream `butt-client` and `butt` CLI, plus text commands `-C` and `-D` for delay control.
+- **Command line**: `-c`, `-L`, `-A`, `-U`, `-x`, `-p`, `-s [name]`, `-d`, `-r`, `-t`, `-n`, `-q`, `-u <song>`, `-M/-m/-O/-o <threshold>`, `-S`, `-a <address>`, and delay extensions `-C` / `-D <seconds>`.
+- **Other**: dual-deck audio player with library, show list, soundboard (mixed into the Audio Player channel for stream/record), scheduler, notifications, password lock/startup lock, security options, persistent JSON configuration with legacy migration, dark/light/system themes.
+- **Listener stats**: Icecast `status-json.xsl` and Shoutcast `7.html`, with custom URL or mountpoint and configurable refresh interval.
+- **BUTTno Link**: shown as Coming soon and disabled; the peer protocol is not implemented.
 
-## Not in this build
+## Not in this build / limitations
 
-- AAC/Opus/Vorbis/FLAC encoders, RTMP, BUTTno Link
-- VST3, MIDI, network control, listener polling
-- Automatic reconnect/signal automation
-- Keychain credential storage, code signing/notarization
-
-The interface labels these limitations instead of claiming full feature parity.
+- The Windows-only BUTT agent is not applicable on macOS.
+- RTMP streaming is not implemented (not part of BUTT 1.47).
+- BUTTno Link peer audio transport is not implemented.
+- AAC is AAC-LC only; AAC+/HE-AAC profiles are not implemented.
+- MP3 afterburner and manual bandwidth are stored but not mapped; MP3 CBR/VBR/ABR, bitrate, sample rate and channels are applied.
+- Interface text is English only; additional translations are not bundled. The Settings page also omits controls that have no working behavior in this build (audio monitoring, language selection, log-level filtering).
+- Credentials are still stored as plaintext in the JSON configuration; use the macOS Keychain before production use.
+- The macOS DMG is ad-hoc signed and not notarized. The Windows exe is not Authenticode signed. Verify SHA-256 checksums before installation.
 
 ## Requirements
 
-- macOS on Apple Silicon or Intel
-- Rust 1.88 or newer
-- LAME MP3 encoder library
+- macOS 11 or newer on Apple Silicon for the published DMG (Intel macOS can be built from source when the audio libraries are available)
+- Windows 10 or 11 x64 for the published exe
+- Rust 1.95 or newer for source builds
 
-Install LAME with Homebrew:
+macOS source build libraries:
 
 ```bash
-brew install mp3lame
+brew install mp3lame opus libvorbis
 ```
 
-The app needs microphone permission for capture, streaming, and recording. If access is denied, it reports the error and uses silence so the interface remains testable.
+Windows cross-build from macOS uses `cargo-xwin`, LLVM (`llvm-rc`, `llvm-cvtres`), and Ninja:
+
+```bash
+brew install llvm ninja
+cargo install cargo-xwin
+./scripts/package_windows.sh
+```
+
+The script sets the clang flag needed by the vendored Vorbis C sources and copies the result to `dist/BUTTno-<version>-windows-x64.exe`.
 
 ## Build and run
 
@@ -56,7 +194,7 @@ cargo run --release
 ./scripts/package_dmg.sh
 ```
 
-The script builds a release binary, creates `dist/BUTTno.app`, and packages `dist/BUTTno-<version>.dmg`.
+The script builds a release binary, creates an ad-hoc signed `dist/BUTTno.app` with the app icon and privacy usage descriptions, and packages `dist/BUTTno-<version>.dmg` using `diskutil image create`. It requires `assets/BUTTno.icns`.
 
 Development checks:
 
@@ -68,13 +206,13 @@ cargo test
 
 ## Basic workflow
 
-1. Open **Servers** and add your Icecast/Shoutcast source.
-2. Open **Encoders** and choose MP3 or WAV.
+1. Open **Servers** and add your Icecast/Shoutcast/WebRTC source, then **Save**.
+2. Open **Encoders** and choose/configure MP3, AAC, Opus, Vorbis, FLAC or WAV.
 3. Open **Stations**, assign server + encoder, then **Connect**.
-4. Edit **Now Playing** and press **Update** (or Enter).
-5. Use **Record** to write WAV files; **Folder** opens the destination.
-
-Theme: **Settings → Misc → Theme** (System/Light/Dark).
+4. Edit **Now Playing** and press **Update** (or Enter), or configure automatic song sources in **Settings > Song update**.
+5. Use **Record** to record; choose the recording encoder and filename pattern in **Settings > Record**. **Folder** opens the destination.
+6. For accident protection, enable **Broadcast delay** on the main window and use **CUT** if needed.
+7. Check **Settings > Updates** for new releases and verified downloads.
 
 ## Configuration
 
@@ -90,43 +228,31 @@ Recordings default to:
 ~/Music/BUTTno recordings
 ```
 
-The current prototype stores server passwords and access tokens as plaintext in the JSON configuration. Do not share this file. Move credentials to the macOS Keychain before using real production accounts.
+Window position/size is stored in `window.json` next to the config file when **Remember main window position** is enabled.
 
 ## Architecture
 
-- `src/main.rs`: application entry point and native window options
-- `src/app.rs`: application state, main window, station actions, player, and scheduler logic
-- `src/audio.rs`: microphone capture, DSP, level metering, and MP3 encoding
-- `src/engine.rs`: streaming, metadata, recording, and connection testing
-- `src/model.rs`: configuration models, defaults, and persistence
-- `src/widgets.rs`: theme palettes, icons, meters, waveforms, and shared controls
-- `src/windows.rs`: managers, settings, player, mixer, effects, and scheduler windows
+- `src/main.rs`: entry point, CLI dispatch, Windows subsystem console attachment, window options
+- `src/app.rs`: application state, main window, automation, player, MIDI/control dispatch, updater state
+- `src/audio.rs`: capture, mixer, DSP, metering, broadcast delay engine
+- `src/encoder.rs`: MP3/AAC/Opus/Vorbis/FLAC/WAV encoders and raw Opus RTP packets
+- `src/engine.rs`: Icecast/Shoutcast/WHIP streaming, recording, metadata, listener stats, filenames
+- `src/control.rs`: binary/text command server and CLI client
+- `src/midi.rs`: MIDI input listener and learning
+- `src/model.rs`: configuration models, defaults, persistence and migration
+- `src/update.rs`: GitHub manifest fetch, version comparison, SHA-256 verified download
+- `src/widgets.rs`: theme palettes, Hugeicons rendering, meters, waveforms, shared controls
+- `src/windows.rs`: managers, settings, updates, player, mixer, effects, scheduler, log, dialogs
+- `build.rs`: Windows icon, version resource, DPI manifest, and resource embedding
+- `updates.json`: GitHub update manifest
+- `assets/`: original app icon, Hugeicons SVG set and license
 
-## Open-source ethics and rights review
+## Credits and third-party notices
 
-### Verdict
-
-**Conditionally eligible, but not ready to publish as-is.**
-
-The independently written Rust code can be released as open source after rebranding, license selection, third-party notice generation, and credential-security work. Publishing it as a direct BUTTM clone under the current name and visual identity would create avoidable trademark, trade-dress, and user-confusion risks.
-
-This section is an engineering ethics review, not legal advice.
-
-### Current checklist
-
-| Check                          | Status               | Notes                                                                                                                         |
-| ------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Original Rust implementation   | Pass                 | No BUTTM source code is included.                                                                                             |
-| Proprietary binaries or assets | Pass                 | No BUTTM app bundle, icons, screenshots, or manuals are in the repository.                                                    |
-| Protocol interoperability      | Pass with conditions | Icecast, Shoutcast, RTMP, MP3, AAC, Opus, Vorbis, FLAC, and WAV are technical standards or generic formats.                   |
-| Affiliation disclosure         | Pass                 | The README states that BUTTno is independent and not endorsed.                                                                |
-| Product name                   | Needs change         | `BUTTno` is visibly derivative of `BUTTM`. Choose a neutral original name before a public launch.                             |
-| Visual identity                | Needs review         | The layout references a commercial product. Use an original composition, icon, and brand system.                              |
-| Third-party design document    | Excluded             | `DESIGN (12).md` is a user-supplied Copilot Money reference and is ignored by Git. Do not redistribute it without permission. |
-| Credential handling            | Needs fix            | Passwords and tokens are currently stored in plaintext JSON.                                                                  |
-| Project license                | Missing              | No license is currently granted to users.                                                                                     |
-| Dependency notices             | Needs work           | Generate third-party notices before distributing binaries or source archives.                                                 |
-| Feature claims                 | Pass                 | Unsupported Pro features are disclosed as not implemented.                                                                    |
+- **Hugeicons Core Free Icons** (MIT): interface icons in `assets/icons/`, license text in `assets/icons/LICENSE.md`.
+- **Original app icon**: created for BUTTno, based on violet broadcast waves, a glossy central sphere, and a diagonal glass capsule in a glassmorphic style; distributed under the project MIT license.
+- **SF Pro and SF Mono**: loaded at runtime from macOS system fonts; not redistributed.
+- **Audio and protocol crates**: `cpal`, `rodio`, `symphonia`, `mp3lame-encoder`/`mp3lame-sys`, `opusic-sys`/`opus`, `vorbis_rs`/`aotuv_lancer_vorbis_sys`/`ogg_next_sys`, `oxideav-aac`, `flacenc`, `webrtc`, `reqwest`, `rustls`, `midir`, `eframe`/`egui`, `egui_extras`/`resvg`.
 
 ### Dependency license obligations
 
@@ -136,12 +262,33 @@ Most dependencies use permissive MIT, Apache-2.0, BSD, ISC, Zlib, or Unicode lic
 - `symphonia` and its codec/format crates: MPL-2.0. Unmodified dependency use is generally compatible with permissive project licenses. Modifications to MPL files must be published under the MPL.
 - `epaint_default_fonts`: includes font licenses such as OFL-1.1 and the Ubuntu Font License. Preserve the required notices when distributing fonts.
 - `encoding_rs`: includes BSD-3-Clause obligations.
+- `assets/icons/*.svg`: Hugeicons Core Free Icons, MIT License. The notice is kept in `assets/icons/LICENSE.md`.
 - `r-efi`: includes LGPL-2.1-or-later on relevant targets.
 
-Use a tool such as `cargo-about` or `cargo-deny` to generate and verify a third-party notice file before release.
+Use a tool such as `cargo-about` or `cargo-deny` to generate a full third-party notice file before a broad public release.
 
-## Recommended license
+## License
 
-No license has been selected yet. For original BUTTno code, MIT or Apache-2.0 are reasonable permissive choices. Dependency licenses continue to apply independently, especially LGPL-3.0 and MPL-2.0.
+BUTTno is released under the **MIT License**. See [LICENSE](LICENSE).
 
-Adding a project license does not grant rights to third-party trademarks, copyrighted assets, or proprietary documentation.
+Copyright (c) 2026 legionsa.
+
+The MIT license applies to the original BUTTno source code, the original app icon, and documentation. Third-party dependencies remain under their own licenses listed above.
+
+## Open-source ethics and rights review
+
+This section is an engineering ethics review, not legal advice.
+
+| Check | Status | Notes |
+| --- | --- | --- |
+| Original Rust implementation | Pass | No BUTTM source code is included. |
+| Proprietary binaries or assets | Pass | No BUTTM app bundle, icons, screenshots, or manuals are in the repository. |
+| Protocol interoperability | Pass with conditions | Icecast, Shoutcast, RTMP, MP3, AAC, Opus, Vorbis, FLAC, and WAV are technical standards or generic formats. |
+| Affiliation disclosure | Pass | The README states that BUTTno is independent and not endorsed. |
+| Product name | Needs change | `BUTTno` is visibly derivative of `BUTTM`. Choose a neutral original name before a public launch. |
+| Visual identity | Pass | Original Golden Gate-inspired layout, original app icon, and Hugeicons under MIT. |
+| Third-party design document | Excluded | `DESIGN (12).md` is a user-supplied reference and is ignored by Git. Do not redistribute it without permission. |
+| Credential handling | Needs fix | Passwords and tokens are stored in plaintext JSON. |
+| Project license | Pass | MIT, see `LICENSE`. |
+| Dependency notices | Needs work | This README lists key obligations; generate full notices with `cargo-about` or `cargo-deny` before release. |
+| Feature claims | Pass | Unsupported features are disclosed as not implemented. |

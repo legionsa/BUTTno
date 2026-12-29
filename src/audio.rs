@@ -1,284 +1,1205 @@
-use crate::model::DspSettings;
-use anyhow::{Context, Result};
+use crate::model::Config;
+use anyhow::{Context, Result, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{SampleFormat, Stream, StreamConfig};
-use mp3lame_encoder::{Bitrate, Builder, Encoder, InterleavedPcm, Quality, VbrMode};
-use std::mem::MaybeUninit;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, RwLock, mpsc};
+use cpal::{FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
 
 #[derive(Clone, Debug)]
 pub struct AudioFrame {
     pub pcm: Vec<i16>,
-    pub mp3: Vec<u8>,
-    pub sample_rate: u32,
-    pub channels: u16,
 }
 
-pub struct AudioEngine {
-    pub sender: broadcast::Sender<AudioFrame>,
-    pub peak: Arc<AtomicU32>,
-    pub rms: Arc<AtomicU32>,
-    pub dsp: Arc<RwLock<DspSettings>>,
-    pub warning: Option<String>,
-    _stream: Option<Stream>,
-}
-
-impl AudioEngine {
-    pub fn start(dsp: Arc<RwLock<DspSettings>>) -> Self {
-        let (sender, _) = broadcast::channel(128);
-        let peak = Arc::new(AtomicU32::new(0));
-        let rms = Arc::new(AtomicU32::new(0));
-        let host = cpal::default_host();
-        let device = host.default_input_device();
-        let mut warning = None;
-        let stream = match device {
-            Some(device) => match device.default_input_config() {
-                Ok(config) => {
-                    let sample_rate = config.sample_rate();
-                    let channels = config.channels();
-                    let stream_config = StreamConfig {
-                        channels,
-                        sample_rate,
-                        buffer_size: cpal::BufferSize::Default,
-                    };
-                    match config.sample_format() {
-                        SampleFormat::F32 => {
-                            match build_f32_stream(
-                                &device,
-                                &stream_config,
-                                sender.clone(),
-                                peak.clone(),
-                                rms.clone(),
-                                dsp.clone(),
-                            ) {
-                                Ok(stream) => Some(stream),
-                                Err(error) => {
-                                    warning = Some(format!("Audio input unavailable: {error}"));
-                                    None
-                                }
-                            }
-                        }
-                        _ => {
-                            warning = Some("Audio input uses an unsupported sample format".into());
-                            None
-                        }
-                    }
-                }
-                Err(error) => {
-                    warning = Some(format!("Audio input configuration failed: {error}"));
-                    None
-                }
-            },
-            None => {
-                warning = Some("No audio input device found".into());
-                None
-            }
-        };
-
-        if stream.is_none() {
-            spawn_silence(sender.clone());
+pub fn input_device_names() -> Vec<String> {
+    let host = cpal::default_host();
+    let mut names = Vec::new();
+    if let Ok(devices) = host.input_devices() {
+        for device in devices {
+            names.push(device.to_string());
         }
+    }
+    names
+}
 
+pub fn input_device_id(name: &str) -> String {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("default input")
+        || trimmed.eq_ignore_ascii_case("disabled")
+    {
+        return String::new();
+    }
+    let host = cpal::default_host();
+    if let Ok(devices) = host.input_devices() {
+        for device in devices {
+            if device.to_string().eq_ignore_ascii_case(trimmed) {
+                return device.id().map(|id| id.to_string()).unwrap_or_default();
+            }
+        }
+    }
+    String::new()
+}
+
+pub fn output_device_names() -> Vec<String> {
+    let host = cpal::default_host();
+    let mut names = Vec::new();
+    if let Ok(devices) = host.output_devices() {
+        for device in devices {
+            names.push(device.to_string());
+        }
+    }
+    names
+}
+
+pub fn list_audio_devices() -> String {
+    let mut output = String::new();
+    output.push_str("Input devices:\n");
+    let inputs = input_device_names();
+    if inputs.is_empty() {
+        output.push_str("  (none)\n");
+    }
+    for name in inputs {
+        output.push_str(&format!("  {name}\n"));
+    }
+    output.push_str("Output devices:\n");
+    let outputs = output_device_names();
+    if outputs.is_empty() {
+        output.push_str("  (none)\n");
+    }
+    for name in outputs {
+        output.push_str(&format!("  {name}\n"));
+    }
+    output
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DelayStatus {
+    Live,
+    Delaying,
+    Refilling,
+    Muted,
+}
+
+impl DelayStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Live => "Live (no delay)",
+            Self::Delaying => "Delayed",
+            Self::Refilling => "Cut - silence refill",
+            Self::Muted => "Broadcast muted",
+        }
+    }
+}
+
+pub struct DelayControl {
+    enabled: AtomicBool,
+    delay_ms: AtomicU32,
+    muted: AtomicBool,
+    bypass: AtomicBool,
+    cut_seq: AtomicU64,
+    buffered_ms: AtomicU32,
+    state: AtomicU8,
+}
+
+impl Default for DelayControl {
+    fn default() -> Self {
         Self {
-            sender,
-            peak,
-            rms,
-            dsp,
-            warning,
-            _stream: stream,
+            enabled: AtomicBool::new(false),
+            delay_ms: AtomicU32::new(10_000),
+            muted: AtomicBool::new(false),
+            bypass: AtomicBool::new(false),
+            cut_seq: AtomicU64::new(0),
+            buffered_ms: AtomicU32::new(0),
+            state: AtomicU8::new(0),
+        }
+    }
+}
+
+impl DelayControl {
+    pub fn configure(&self, enabled: bool, delay_s: f32) {
+        self.enabled.store(enabled, Ordering::Relaxed);
+        self.delay_ms.store(
+            (delay_s * 1000.0).clamp(0.0, 600_000.0) as u32,
+            Ordering::Relaxed,
+        );
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed)
+    }
+
+    pub fn delay_ms(&self) -> u32 {
+        self.delay_ms.load(Ordering::Relaxed)
+    }
+
+    pub fn buffered_ms(&self) -> u32 {
+        self.buffered_ms.load(Ordering::Relaxed)
+    }
+
+    pub fn is_muted(&self) -> bool {
+        self.muted.load(Ordering::Relaxed)
+    }
+
+    pub fn status(&self) -> DelayStatus {
+        match self.state.load(Ordering::Relaxed) {
+            2 => DelayStatus::Refilling,
+            3 => DelayStatus::Muted,
+            1 => DelayStatus::Delaying,
+            _ => DelayStatus::Live,
         }
     }
 
-    pub fn peak_db(&self) -> f32 {
-        encoded_db(self.peak.load(Ordering::Relaxed))
+    /// Discard buffered audio and keep the configured delay armed. Listeners
+    /// hear silence while the delay buffer refills with post-cut audio.
+    pub fn cut(&self) {
+        self.bypass.store(false, Ordering::Relaxed);
+        self.cut_seq.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Drop the delay immediately and continue live.
+    pub fn go_live(&self) {
+        self.bypass.store(true, Ordering::Relaxed);
+        self.cut_seq.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Re-arm the delay from live mode. Audio that plays while the buffer fills is
+    /// not delayed, so re-arming starts a fresh delayed window after the refill.
+    pub fn rearm(&self) {
+        self.bypass.store(false, Ordering::Relaxed);
+        self.cut_seq.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn toggle_muted(&self) {
+        self.muted
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| Some(!value))
+            .ok();
+    }
+}
+
+struct DelayBuffer {
+    queue: VecDeque<Vec<i16>>,
+    last_cut: u64,
+}
+
+impl DelayBuffer {
+    fn new() -> Self {
+        Self {
+            queue: VecDeque::new(),
+            last_cut: 0,
+        }
+    }
+
+    fn process(
+        &mut self,
+        block: Vec<i16>,
+        target_blocks: usize,
+        cut_seq: u64,
+        bypass: bool,
+        muted: bool,
+    ) -> (Vec<i16>, usize, DelayStatus) {
+        if cut_seq != self.last_cut {
+            self.queue.clear();
+            self.last_cut = cut_seq;
+        }
+        if bypass || target_blocks == 0 {
+            self.queue.clear();
+            if muted {
+                let silence = vec![0; block.len()];
+                return (silence, 0, DelayStatus::Muted);
+            }
+            return (block, 0, DelayStatus::Live);
+        }
+        self.queue.push_back(block);
+        let mut output: Option<Vec<i16>> = None;
+        while self.queue.len() > target_blocks {
+            let popped = self.queue.pop_front();
+            if output.is_none() {
+                output = popped;
+            }
+        }
+        let buffered = self.queue.len();
+        let (mut block, status) = match output {
+            Some(block) if muted => (vec![0; block.len()], DelayStatus::Muted),
+            Some(block) => (block, DelayStatus::Delaying),
+            None => {
+                let len = self
+                    .queue
+                    .front()
+                    .or_else(|| self.queue.back())
+                    .map(|block| block.len())
+                    .unwrap_or(0);
+                let status = if muted {
+                    DelayStatus::Muted
+                } else {
+                    DelayStatus::Refilling
+                };
+                (vec![0; len], status)
+            }
+        };
+        if muted {
+            block.fill(0);
+        }
+        (block, buffered, status)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct EngineConfig {
+    pub sample_rate: u32,
+    pub buffer_ms: u32,
+    pub primary_device: String,
+    pub secondary_device: String,
+    pub primary_device_id: String,
+    pub secondary_device_id: String,
+    pub remember_by_id: bool,
+    pub primary_channels: (u8, u8),
+    pub secondary_channels: (u8, u8),
+    pub primary_mono: bool,
+    pub secondary_mono: bool,
+    pub primary_gain_db: f32,
+    pub secondary_gain_db: f32,
+    pub player_gain_db: f32,
+    pub stream_gain_db: f32,
+    pub record_gain_db: f32,
+    pub primary_muted: bool,
+    pub secondary_muted: bool,
+    pub player_muted: bool,
+    pub stream_muted: bool,
+    pub record_muted: bool,
+    pub crossfader: f32,
+    pub stream_mono: bool,
+    pub record_mono: bool,
+    pub master_gain_db: f32,
+    pub dsp: crate::model::DspSettings,
+    pub auto_duck: bool,
+    pub duck_threshold_db: f32,
+    pub duck_amount_db: f32,
+    pub duck_attack_ms: u32,
+    pub duck_release_ms: u32,
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        Self::from_config(&Config::default(), 50.0)
+    }
+}
+
+impl EngineConfig {
+    pub fn from_config(config: &Config, crossfader: f32) -> Self {
+        let gain = |index: usize| config.mixer.get(index).map(|c| c.gain_db).unwrap_or(0.0);
+        let muted = |index: usize| config.mixer.get(index).map(|c| c.muted).unwrap_or(false);
+        let resolve_device = |name: &str| {
+            if name.trim().is_empty() || name.eq_ignore_ascii_case("default input") {
+                String::new()
+            } else {
+                name.to_string()
+            }
+        };
+        let secondary_raw = config.audio.input_2.trim();
+        let secondary_device =
+            if secondary_raw.is_empty() || secondary_raw.eq_ignore_ascii_case("disabled") {
+                DISABLED_INPUT.to_string()
+            } else {
+                resolve_device(secondary_raw)
+            };
+        Self {
+            sample_rate: config.audio.sample_rate.clamp(8_000, 192_000),
+            buffer_ms: config.audio.buffer_ms.clamp(10, 200),
+            primary_device: resolve_device(&config.audio.input_1),
+            secondary_device,
+            primary_device_id: config.audio.input_1_id.clone(),
+            secondary_device_id: config.audio.input_2_id.clone(),
+            remember_by_id: config.audio.remember_by.eq_ignore_ascii_case("ID"),
+            primary_channels: (config.audio.input_1_left, config.audio.input_1_right),
+            secondary_channels: (config.audio.input_2_left, config.audio.input_2_right),
+            primary_mono: config.audio.input_1_mono,
+            secondary_mono: config.audio.input_2_mono,
+            primary_gain_db: gain(0),
+            secondary_gain_db: gain(1),
+            player_gain_db: gain(2),
+            stream_gain_db: gain(4),
+            record_gain_db: gain(5),
+            primary_muted: muted(0),
+            secondary_muted: muted(1),
+            player_muted: muted(2),
+            stream_muted: muted(4),
+            record_muted: muted(5),
+            crossfader,
+            stream_mono: config.audio.stream_channels.eq_ignore_ascii_case("Mono"),
+            record_mono: config.audio.record_channels.eq_ignore_ascii_case("Mono"),
+            master_gain_db: config.dsp.master_gain_db,
+            dsp: config.dsp.clone(),
+            auto_duck: config.audio.auto_duck,
+            duck_threshold_db: config.audio.duck_threshold_db,
+            duck_amount_db: config.audio.duck_amount_db,
+            duck_attack_ms: config.audio.duck_attack_ms,
+            duck_release_ms: config.audio.duck_release_ms,
+        }
+    }
+}
+
+pub struct AudioEngine {
+    pub stream_tx: broadcast::Sender<AudioFrame>,
+    pub record_tx: broadcast::Sender<AudioFrame>,
+    pub player_queue: Arc<Mutex<VecDeque<(f32, f32)>>>,
+    pub rms: Arc<AtomicU32>,
+    pub rms_left: Arc<AtomicU32>,
+    pub rms_right: Arc<AtomicU32>,
+    pub stream_peak: Arc<AtomicU32>,
+    pub stream_rms: Arc<AtomicU32>,
+    pub record_peak: Arc<AtomicU32>,
+    pub record_rms: Arc<AtomicU32>,
+    pub delay: Arc<DelayControl>,
+    config: Arc<RwLock<EngineConfig>>,
+    warning: Arc<Mutex<Option<String>>>,
+}
+
+impl AudioEngine {
+    pub fn start(config: EngineConfig) -> Self {
+        let (stream_tx, _) = broadcast::channel(64);
+        let (record_tx, _) = broadcast::channel(64);
+        let player_queue = Arc::new(Mutex::new(VecDeque::new()));
+        let rms = Arc::new(AtomicU32::new(0));
+        let rms_left = Arc::new(AtomicU32::new(0));
+        let rms_right = Arc::new(AtomicU32::new(0));
+        let stream_peak = Arc::new(AtomicU32::new(0));
+        let stream_rms = Arc::new(AtomicU32::new(0));
+        let record_peak = Arc::new(AtomicU32::new(0));
+        let record_rms = Arc::new(AtomicU32::new(0));
+        let delay = Arc::new(DelayControl::default());
+        let shared_config = Arc::new(RwLock::new(config));
+        let warning = Arc::new(Mutex::new(None));
+
+        let thread = MixerThread {
+            config: shared_config.clone(),
+            stream_tx: stream_tx.clone(),
+            record_tx: record_tx.clone(),
+            player_queue: player_queue.clone(),
+            rms: rms.clone(),
+            rms_left: rms_left.clone(),
+            rms_right: rms_right.clone(),
+            stream_peak: stream_peak.clone(),
+            stream_rms: stream_rms.clone(),
+            record_peak: record_peak.clone(),
+            record_rms: record_rms.clone(),
+            delay: delay.clone(),
+            warning: warning.clone(),
+        };
+        thread::Builder::new()
+            .name("buttno-audio".into())
+            .spawn(move || thread.run())
+            .expect("spawn audio thread");
+
+        Self {
+            stream_tx,
+            record_tx,
+            player_queue,
+            rms,
+            rms_left,
+            rms_right,
+            stream_peak,
+            stream_rms,
+            record_peak,
+            record_rms,
+            delay,
+            config: shared_config,
+            warning,
+        }
+    }
+
+    pub fn configure(&self, config: EngineConfig) {
+        if let Ok(mut guard) = self.config.write() {
+            *guard = config;
+        }
+    }
+
+    pub fn warning(&self) -> Option<String> {
+        self.warning.lock().ok().and_then(|guard| guard.clone())
     }
 
     pub fn rms_db(&self) -> f32 {
         encoded_db(self.rms.load(Ordering::Relaxed))
     }
+
+    pub fn left_rms_db(&self) -> f32 {
+        encoded_db(self.rms_left.load(Ordering::Relaxed))
+    }
+
+    pub fn right_rms_db(&self) -> f32 {
+        encoded_db(self.rms_right.load(Ordering::Relaxed))
+    }
+
+    pub fn stream_peak_db(&self) -> f32 {
+        encoded_db(self.stream_peak.load(Ordering::Relaxed))
+    }
+
+    pub fn stream_rms_db(&self) -> f32 {
+        encoded_db(self.stream_rms.load(Ordering::Relaxed))
+    }
+
+    pub fn record_peak_db(&self) -> f32 {
+        encoded_db(self.record_peak.load(Ordering::Relaxed))
+    }
+
+    pub fn record_rms_db(&self) -> f32 {
+        encoded_db(self.record_rms.load(Ordering::Relaxed))
+    }
 }
 
-fn build_f32_stream(
+struct MixerThread {
+    config: Arc<RwLock<EngineConfig>>,
+    stream_tx: broadcast::Sender<AudioFrame>,
+    record_tx: broadcast::Sender<AudioFrame>,
+    player_queue: Arc<Mutex<VecDeque<(f32, f32)>>>,
+    rms: Arc<AtomicU32>,
+    rms_left: Arc<AtomicU32>,
+    rms_right: Arc<AtomicU32>,
+    stream_peak: Arc<AtomicU32>,
+    stream_rms: Arc<AtomicU32>,
+    record_peak: Arc<AtomicU32>,
+    record_rms: Arc<AtomicU32>,
+    delay: Arc<DelayControl>,
+    warning: Arc<Mutex<Option<String>>>,
+}
+
+impl MixerThread {
+    fn run(self) {
+        let mut inputs = InputSet::default();
+        let mut signature = String::new();
+        let mut dsp_stream = DspChain::default();
+        let mut dsp_record = DspChain::default();
+        let mut delay_buffer = DelayBuffer::new();
+        let mut duck_envelope = 0.0_f32;
+        let mut next_tick = Instant::now();
+
+        loop {
+            let config = self
+                .config
+                .read()
+                .map(|guard| guard.clone())
+                .unwrap_or_default();
+            let rate = config.sample_rate.max(8_000);
+            let buffer_ms = config.buffer_ms.clamp(10, 200);
+            let block_frames = ((rate as u64 * buffer_ms as u64) / 1000).max(256) as usize;
+            let block_duration = Duration::from_secs_f64(block_frames as f64 / rate as f64);
+            let next_signature = format!(
+                "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}{}",
+                rate,
+                config.primary_device,
+                config.secondary_device,
+                config.primary_device_id,
+                config.secondary_device_id,
+                config.remember_by_id,
+                config.primary_channels.0,
+                config.primary_channels.1,
+                config.secondary_channels.0,
+                config.secondary_channels.1,
+                config.primary_mono,
+                config.secondary_mono
+            );
+            if next_signature != signature {
+                signature = next_signature;
+                let warnings = inputs.rebuild(&config);
+                if let Ok(mut guard) = self.warning.lock() {
+                    *guard = if warnings.is_empty() {
+                        None
+                    } else {
+                        Some(warnings.join("; "))
+                    };
+                }
+            }
+
+            let primary = inputs.primary.block(block_frames);
+            let secondary = inputs.secondary.block(block_frames);
+
+            let master = db_to_gain(config.master_gain_db);
+            let crossfader = (config.crossfader / 100.0).clamp(0.0, 1.0);
+            let (primary_cross, secondary_cross) = if crossfader <= 0.5 {
+                (1.0, crossfader * 2.0)
+            } else {
+                (1.0 - (crossfader - 0.5) * 2.0, 1.0)
+            };
+            let primary_gain = if config.primary_muted {
+                0.0
+            } else {
+                db_to_gain(config.primary_gain_db) * primary_cross
+            };
+            let secondary_base_gain = if config.secondary_muted {
+                0.0
+            } else {
+                db_to_gain(config.secondary_gain_db) * secondary_cross
+            };
+            let player_gain = if config.player_muted {
+                0.0
+            } else {
+                db_to_gain(config.player_gain_db)
+            };
+
+            let primary_energy: f32 = primary
+                .iter()
+                .map(|(left, right)| left * left + right * right)
+                .sum::<f32>()
+                / (primary.len().max(1) as f32 * 2.0);
+            let primary_db = to_db(primary_energy.sqrt());
+            let duck_attack = time_coefficient(config.duck_attack_ms.max(1) as f32, rate);
+            let duck_release = time_coefficient(config.duck_release_ms.max(1) as f32, rate);
+            let ducking_desired = config.auto_duck && primary_db > config.duck_threshold_db;
+            let duck_coeff = if ducking_desired {
+                duck_attack
+            } else {
+                duck_release
+            };
+            let target_duck = if ducking_desired { 1.0 } else { 0.0 };
+            duck_envelope += (target_duck - duck_envelope) * duck_coeff;
+            let duck_linear = db_to_gain(-config.duck_amount_db.clamp(0.0, 60.0) * duck_envelope);
+            let secondary_gain = secondary_base_gain * duck_linear;
+
+            let mut player_block = Vec::with_capacity(block_frames);
+            if let Ok(mut queue) = self.player_queue.lock() {
+                for _ in 0..block_frames {
+                    player_block.push(queue.pop_front().unwrap_or((0.0, 0.0)));
+                }
+            } else {
+                player_block.resize(block_frames, (0.0, 0.0));
+            }
+
+            let mut mixed: Vec<(f32, f32)> = Vec::with_capacity(block_frames);
+            for (index, &(al, ar)) in player_block.iter().enumerate() {
+                let (pl, pr) = primary.get(index).copied().unwrap_or((0.0, 0.0));
+                let (sl, sr) = secondary.get(index).copied().unwrap_or((0.0, 0.0));
+                let left = (pl * primary_gain + sl * secondary_gain + al * player_gain) * master;
+                let right = (pr * primary_gain + sr * secondary_gain + ar * player_gain) * master;
+                mixed.push((left, right));
+            }
+
+            let mut sum_l = 0.0_f32;
+            let mut sum_r = 0.0_f32;
+            for (left, right) in &mixed {
+                sum_l += left * left;
+                sum_r += right * right;
+            }
+            let rms_l = (sum_l / block_frames.max(1) as f32).sqrt();
+            let rms_r = (sum_r / block_frames.max(1) as f32).sqrt();
+            let rms = ((rms_l * rms_l + rms_r * rms_r) / 2.0).sqrt();
+            self.rms.store(encode_db(to_db(rms)), Ordering::Relaxed);
+            self.rms_left
+                .store(encode_db(to_db(rms_l)), Ordering::Relaxed);
+            self.rms_right
+                .store(encode_db(to_db(rms_r)), Ordering::Relaxed);
+
+            let stream_gain = if config.stream_muted {
+                0.0
+            } else {
+                db_to_gain(config.stream_gain_db)
+            };
+            let mut stream_block = mixed.clone();
+            for sample in &mut stream_block {
+                sample.0 *= stream_gain;
+                sample.1 *= stream_gain;
+            }
+            dsp_stream.process(&mut stream_block, &config.dsp, true, rate);
+            if config.stream_mono {
+                for sample in &mut stream_block {
+                    let mono = (sample.0 + sample.1) * 0.5;
+                    sample.0 = mono;
+                    sample.1 = mono;
+                }
+            }
+            let (stream_peak_db, stream_rms_db) = block_levels(&stream_block);
+            self.stream_peak
+                .store(encode_db(stream_peak_db), Ordering::Relaxed);
+            self.stream_rms
+                .store(encode_db(stream_rms_db), Ordering::Relaxed);
+            let stream_pcm: Vec<i16> = stream_block
+                .iter()
+                .flat_map(|(left, right)| [to_i16(*left), to_i16(*right)])
+                .collect();
+
+            let delay_enabled = self.delay.enabled();
+            let delay_ms = self.delay.delay_ms();
+            let target_blocks = if delay_enabled && delay_ms > 0 {
+                (delay_ms as u64).div_ceil(buffer_ms as u64).max(1) as usize
+            } else {
+                0
+            };
+            let (delayed_pcm, buffered_blocks, status) = delay_buffer.process(
+                stream_pcm,
+                target_blocks,
+                self.delay.cut_seq.load(Ordering::Relaxed),
+                self.delay.bypass.load(Ordering::Relaxed),
+                self.delay.muted.load(Ordering::Relaxed),
+            );
+            self.delay
+                .buffered_ms
+                .store((buffered_blocks as u32) * buffer_ms, Ordering::Relaxed);
+            self.delay.state.store(
+                match status {
+                    DelayStatus::Live => 0,
+                    DelayStatus::Delaying => 1,
+                    DelayStatus::Refilling => 2,
+                    DelayStatus::Muted => 3,
+                },
+                Ordering::Relaxed,
+            );
+            let _ = self.stream_tx.send(AudioFrame { pcm: delayed_pcm });
+
+            let record_gain = if config.record_muted {
+                0.0
+            } else {
+                db_to_gain(config.record_gain_db)
+            };
+            let mut record_block = mixed;
+            for sample in &mut record_block {
+                sample.0 *= record_gain;
+                sample.1 *= record_gain;
+            }
+            dsp_record.process(&mut record_block, &config.dsp, false, rate);
+            if config.record_mono {
+                for sample in &mut record_block {
+                    let mono = (sample.0 + sample.1) * 0.5;
+                    sample.0 = mono;
+                    sample.1 = mono;
+                }
+            }
+            let (record_peak_db, record_rms_db) = block_levels(&record_block);
+            self.record_peak
+                .store(encode_db(record_peak_db), Ordering::Relaxed);
+            self.record_rms
+                .store(encode_db(record_rms_db), Ordering::Relaxed);
+            let record_pcm: Vec<i16> = record_block
+                .iter()
+                .flat_map(|(left, right)| [to_i16(*left), to_i16(*right)])
+                .collect();
+            let _ = self.record_tx.send(AudioFrame { pcm: record_pcm });
+
+            next_tick += block_duration;
+            let now = Instant::now();
+            if next_tick > now {
+                thread::sleep(next_tick - now);
+            } else {
+                next_tick = now;
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct ChannelMap {
+    left: usize,
+    right: usize,
+    mono: bool,
+}
+
+struct InputBuffer {
+    pairs: VecDeque<(f32, f32)>,
+    max_len: usize,
+}
+
+impl InputBuffer {
+    fn new(rate: u32) -> Self {
+        Self {
+            pairs: VecDeque::new(),
+            max_len: (rate as usize).saturating_mul(2).max(4096),
+        }
+    }
+
+    fn take(&mut self) -> Vec<(f32, f32)> {
+        self.pairs.drain(..).collect()
+    }
+
+    fn push(&mut self, left: f32, right: f32) {
+        if self.pairs.len() >= self.max_len {
+            self.pairs.pop_front();
+        }
+        self.pairs.push_back((left, right));
+    }
+}
+
+struct InputRuntime {
+    _stream: Option<Stream>,
+    buffer: Arc<Mutex<InputBuffer>>,
+    resampler: StereoResampler,
+    pending: VecDeque<(f32, f32)>,
+    last: (f32, f32),
+}
+
+impl Default for InputRuntime {
+    fn default() -> Self {
+        Self {
+            _stream: None,
+            buffer: Arc::new(Mutex::new(InputBuffer::new(48_000))),
+            resampler: StereoResampler::new(48_000, 48_000),
+            pending: VecDeque::new(),
+            last: (0.0, 0.0),
+        }
+    }
+}
+
+impl InputRuntime {
+    fn block(&mut self, frames: usize) -> Vec<(f32, f32)> {
+        let raw = self
+            .buffer
+            .lock()
+            .map(|mut guard| guard.take())
+            .unwrap_or_default();
+        if !raw.is_empty() {
+            let resampled = self.resampler.process(&raw);
+            self.pending.extend(resampled);
+            let cap = frames.saturating_mul(4).max(4096);
+            while self.pending.len() > cap {
+                self.pending.pop_front();
+            }
+        }
+        let mut output = Vec::with_capacity(frames);
+        for _ in 0..frames {
+            if let Some(pair) = self.pending.pop_front() {
+                self.last = pair;
+                output.push(pair);
+            } else {
+                output.push(self.last);
+            }
+        }
+        output
+    }
+}
+
+#[derive(Default)]
+struct InputSet {
+    primary: InputRuntime,
+    secondary: InputRuntime,
+}
+
+impl InputSet {
+    fn rebuild(&mut self, config: &EngineConfig) -> Vec<String> {
+        let mut warnings = Vec::new();
+        let host = cpal::default_host();
+        self.primary = build_input(
+            &host,
+            &config.primary_device,
+            &config.primary_device_id,
+            config.remember_by_id,
+            config.primary_channels,
+            config.primary_mono,
+            config.sample_rate,
+            "Primary input",
+            &mut warnings,
+        );
+        self.secondary = build_input(
+            &host,
+            &config.secondary_device,
+            &config.secondary_device_id,
+            config.remember_by_id,
+            config.secondary_channels,
+            config.secondary_mono,
+            config.sample_rate,
+            "Secondary input",
+            &mut warnings,
+        );
+        warnings
+    }
+}
+
+fn resolve_input_device(
+    host: &cpal::Host,
+    name: &str,
+    id: &str,
+    remember_by_id: bool,
+) -> (Option<cpal::Device>, bool) {
+    if name.trim().is_empty() {
+        return (host.default_input_device(), true);
+    }
+    if let Ok(devices) = host.input_devices() {
+        if remember_by_id && !id.is_empty() {
+            let candidates: Vec<cpal::Device> = devices.collect();
+            for device in &candidates {
+                if device.id().map(|value| value.to_string()).as_deref() == Ok(id) {
+                    return (Some(device.clone()), true);
+                }
+            }
+            for device in candidates {
+                if device.to_string().eq_ignore_ascii_case(name) {
+                    return (Some(device), true);
+                }
+            }
+        } else {
+            for device in devices {
+                if device.to_string().eq_ignore_ascii_case(name) {
+                    return (Some(device), true);
+                }
+            }
+        }
+    }
+    (host.default_input_device(), false)
+}
+
+const DISABLED_INPUT: &str = "__disabled__";
+
+#[allow(clippy::too_many_arguments)]
+fn build_input(
+    host: &cpal::Host,
+    name: &str,
+    id: &str,
+    remember_by_id: bool,
+    channels_request: (u8, u8),
+    mono: bool,
+    engine_rate: u32,
+    label: &str,
+    warnings: &mut Vec<String>,
+) -> InputRuntime {
+    if name == DISABLED_INPUT {
+        return InputRuntime::default();
+    }
+    let (device, matched) = resolve_input_device(host, name, id, remember_by_id);
+    if !matched && !name.trim().is_empty() {
+        warnings.push(format!(
+            "{label} device '{name}' not found, using default input. Check System Settings > Privacy & Security > Microphone if capture is blocked."
+        ));
+    }
+    let Some(device) = device else {
+        warnings.push(format!(
+            "{label} unavailable, using silence. Check System Settings > Privacy & Security > Microphone."
+        ));
+        return InputRuntime::default();
+    };
+    let supported = match device.default_input_config() {
+        Ok(supported) => supported,
+        Err(error) => {
+            warnings.push(format!(
+                "{label} config failed: {error}. Check System Settings > Privacy & Security > Microphone."
+            ));
+            return InputRuntime::default();
+        }
+    };
+    let device_channels = supported.channels();
+    let device_rate = supported.sample_rate();
+    let sample_format = supported.sample_format();
+    let stream_config = StreamConfig {
+        channels: device_channels,
+        sample_rate: device_rate,
+        buffer_size: cpal::BufferSize::Default,
+    };
+    let map = ChannelMap {
+        left: channels_request.0.saturating_sub(1) as usize % device_channels.max(1) as usize,
+        right: channels_request.1.saturating_sub(1) as usize % device_channels.max(1) as usize,
+        mono,
+    };
+    let buffer = Arc::new(Mutex::new(InputBuffer::new(device_rate)));
+    let stream = match build_typed_stream(
+        &device,
+        &stream_config,
+        sample_format,
+        map,
+        buffer.clone(),
+    ) {
+        Ok(stream) => match stream.play() {
+            Ok(()) => Some(stream),
+            Err(error) => {
+                warnings.push(format!(
+                    "start {label} stream failed: {error}. Check System Settings > Privacy & Security > Microphone."
+                ));
+                None
+            }
+        },
+        Err(error) => {
+            warnings.push(format!("{label}: {error}"));
+            None
+        }
+    };
+    InputRuntime {
+        _stream: stream,
+        buffer,
+        resampler: StereoResampler::new(device_rate, engine_rate),
+        pending: VecDeque::new(),
+        last: (0.0, 0.0),
+    }
+}
+
+fn build_typed_stream(
     device: &cpal::Device,
     config: &StreamConfig,
-    sender: broadcast::Sender<AudioFrame>,
-    peak: Arc<AtomicU32>,
-    rms: Arc<AtomicU32>,
-    dsp: Arc<RwLock<DspSettings>>,
+    format: SampleFormat,
+    map: ChannelMap,
+    buffer: Arc<Mutex<InputBuffer>>,
 ) -> Result<Stream> {
-    let (raw_tx, raw_rx) = mpsc::channel::<Vec<f32>>();
-    let channels = config.channels;
-    let sample_rate = config.sample_rate;
+    match format {
+        SampleFormat::F32 => build_stream_generic::<f32>(device, config, map, buffer),
+        SampleFormat::I16 => build_stream_generic::<i16>(device, config, map, buffer),
+        SampleFormat::I32 => build_stream_generic::<i32>(device, config, map, buffer),
+        SampleFormat::U16 => build_stream_generic::<u16>(device, config, map, buffer),
+        SampleFormat::I8 => build_stream_generic::<i8>(device, config, map, buffer),
+        other => Err(anyhow!("unsupported audio sample format {other:?}")),
+    }
+}
+
+fn build_stream_generic<T>(
+    device: &cpal::Device,
+    config: &StreamConfig,
+    map: ChannelMap,
+    buffer: Arc<Mutex<InputBuffer>>,
+) -> Result<Stream>
+where
+    T: SizedSample,
+    f32: FromSample<T>,
+{
+    let channels = config.channels as usize;
     let err_fn = |error| eprintln!("audio input error: {error}");
     let stream = device
         .build_input_stream(
             *config,
-            move |data: &[f32], _| {
-                let _ = raw_tx.send(data.to_vec());
+            move |data: &[T], _| {
+                let Ok(mut guard) = buffer.try_lock() else {
+                    return;
+                };
+                for frame in data.chunks_exact(channels) {
+                    let left = f32::from_sample(frame[map.left]);
+                    let right = f32::from_sample(frame[map.right]);
+                    if map.mono {
+                        let mono = (left + right) * 0.5;
+                        guard.push(mono, mono);
+                    } else {
+                        guard.push(left, right);
+                    }
+                }
             },
             err_fn,
             None,
         )
-        .context("build audio input stream")?;
-    stream.play().context("start audio input stream")?;
-
-    thread::spawn(move || {
-        let encoder = match build_encoder(sample_rate) {
-            Ok(encoder) => encoder,
-            Err(error) => {
-                eprintln!("MP3 encoder initialization failed: {error}");
-                return;
-            }
-        };
-        let mut encoder = encoder;
-        let mut envelope = 1.0_f32;
-        while let Ok(raw) = raw_rx.recv() {
-            let stereo = stereo_samples(&raw, channels);
-            let settings = dsp
-                .read()
-                .map(|settings| settings.clone())
-                .unwrap_or_default();
-            let (pcm, frame_peak, frame_rms) = process_samples(&stereo, &settings, &mut envelope);
-            peak.store(encode_db(frame_peak), Ordering::Relaxed);
-            rms.store(encode_db(frame_rms), Ordering::Relaxed);
-            let mp3 = encode_mp3(&mut encoder, &pcm);
-            if mp3.is_empty() {
-                continue;
-            }
-            let frame = AudioFrame {
-                pcm,
-                mp3,
-                sample_rate,
-                channels: 2,
-            };
-            let _ = sender.send(frame);
-        }
-    });
-
+        .context("build input stream")?;
     Ok(stream)
 }
 
-fn build_encoder(sample_rate: u32) -> Result<Encoder> {
-    Builder::new()
-        .context("create MP3 encoder")?
-        .with_num_channels(2)
-        .context("set MP3 channels")?
-        .with_sample_rate(sample_rate)
-        .context("set MP3 sample rate")?
-        .with_brate(Bitrate::Kbps128)
-        .context("set MP3 bitrate")?
-        .with_quality(Quality::Best)
-        .context("set MP3 quality")?
-        .with_vbr_mode(VbrMode::Off)
-        .context("set MP3 mode")?
-        .with_to_write_vbr_tag(false)
-        .context("disable MP3 VBR tag")?
-        .build()
-        .context("initialize MP3 encoder")
+struct StereoResampler {
+    in_rate: u32,
+    out_rate: u32,
+    step: f64,
+    pos: f64,
+    buf: Vec<(f32, f32)>,
 }
 
-fn encode_mp3(encoder: &mut Encoder, pcm: &[i16]) -> Vec<u8> {
-    let capacity = mp3lame_encoder::max_required_buffer_size(pcm.len());
-    let mut output = Vec::with_capacity(capacity);
-    output.resize(capacity, MaybeUninit::new(0));
-    let written = match encoder.encode(InterleavedPcm(pcm), &mut output) {
-        Ok(written) => written,
-        Err(error) => {
-            eprintln!("MP3 encoding failed: {error}");
-            return Vec::new();
-        }
-    };
-    unsafe {
-        output.set_len(written);
-        let ptr = output.as_ptr() as *const u8;
-        let slice = std::slice::from_raw_parts(ptr, written);
-        slice.to_vec()
-    }
-}
-
-fn stereo_samples(raw: &[f32], channels: u16) -> Vec<f32> {
-    let mut stereo = Vec::with_capacity(raw.len() * 2 / channels.max(1) as usize);
-    if channels == 1 {
-        for sample in raw {
-            stereo.push(*sample);
-            stereo.push(*sample);
-        }
-    } else {
-        for frame in raw.chunks_exact(channels as usize) {
-            stereo.push(frame[0]);
-            stereo.push(frame[1]);
+impl StereoResampler {
+    fn new(in_rate: u32, out_rate: u32) -> Self {
+        let in_rate = in_rate.max(1);
+        let out_rate = out_rate.max(1);
+        Self {
+            in_rate,
+            out_rate,
+            step: in_rate as f64 / out_rate as f64,
+            pos: 0.0,
+            buf: Vec::new(),
         }
     }
-    stereo
+
+    fn process(&mut self, input: &[(f32, f32)]) -> Vec<(f32, f32)> {
+        if self.in_rate == self.out_rate {
+            return input.to_vec();
+        }
+        self.buf.extend_from_slice(input);
+        let mut out = Vec::new();
+        while self.pos + 1.0 < self.buf.len() as f64 {
+            let index = self.pos.floor() as usize;
+            let frac = (self.pos - index as f64) as f32;
+            let a = self.buf[index];
+            let b = self.buf[index + 1];
+            out.push((a.0 + (b.0 - a.0) * frac, a.1 + (b.1 - a.1) * frac));
+            self.pos += self.step;
+        }
+        let drop = (self.pos.floor() as usize).min(self.buf.len().saturating_sub(1));
+        if drop > 0 {
+            self.buf.drain(..drop);
+            self.pos -= drop as f64;
+        }
+        out
+    }
 }
 
-fn process_samples(
-    samples: &[f32],
-    settings: &DspSettings,
-    envelope: &mut f32,
-) -> (Vec<i16>, f32, f32) {
-    let mut peak = 0.0_f32;
-    let mut sum_squares = 0.0_f32;
-    for sample in samples {
-        peak = peak.max(sample.abs());
-        sum_squares += sample * sample;
-    }
-    let rms = (sum_squares / samples.len().max(1) as f32).sqrt();
-    let input_db = to_db(peak);
-    let mut gain_db = settings.master_gain_db + settings.compressor_makeup_db;
-    if settings.compressor_enabled && input_db > settings.compressor_threshold_db {
-        let reduction = (input_db - settings.compressor_threshold_db)
-            * (1.0 - 1.0 / settings.compressor_ratio.max(1.0));
-        let coefficient = if reduction > *envelope {
-            1.0 - (-1.0 / (settings.compressor_attack_ms.max(0.1) * 0.001 * 48_000.0)).exp()
-        } else {
-            1.0 - (-1.0 / (settings.compressor_release_ms.max(0.1) * 0.001 * 48_000.0)).exp()
-        };
-        *envelope += (reduction - *envelope) * coefficient;
-        gain_db -= *envelope;
-    } else {
-        *envelope *= 0.999;
-    }
-    let gain = 10.0_f32.powf(gain_db / 20.0);
-    let ceiling = if settings.limiter_enabled {
-        10.0_f32.powf(settings.limiter_ceiling_db / 20.0)
-    } else {
-        1.0
-    };
-    let pcm = samples
-        .iter()
-        .map(|sample| {
-            let value = (sample * gain).clamp(-ceiling, ceiling);
-            (value * 32_767.0).round() as i16
-        })
-        .collect();
-    (pcm, to_db(peak), to_db(rms))
+#[derive(Clone, Copy, Default)]
+struct Biquad {
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+    z1: f32,
+    z2: f32,
 }
 
-fn spawn_silence(sender: broadcast::Sender<AudioFrame>) {
-    thread::spawn(move || {
-        let mut encoder = match build_encoder(48_000) {
-            Ok(encoder) => encoder,
-            Err(_) => return,
-        };
-        let pcm = vec![0_i16; 1920];
-        loop {
-            let mp3 = encode_mp3(&mut encoder, &pcm);
-            if !mp3.is_empty() {
-                let _ = sender.send(AudioFrame {
-                    pcm: pcm.clone(),
-                    mp3,
-                    sample_rate: 48_000,
-                    channels: 2,
-                });
+impl Biquad {
+    fn set_peaking(&mut self, sample_rate: f32, frequency: f32, gain_db: f32, q: f32) {
+        let a = 10.0_f32.powf(gain_db / 40.0);
+        let w0 = 2.0 * std::f32::consts::PI * frequency.min(sample_rate * 0.45) / sample_rate;
+        let alpha = w0.sin() / (2.0 * q.max(0.01));
+        let cos = w0.cos();
+        let a0 = 1.0 + alpha / a;
+        self.b0 = (1.0 + alpha * a) / a0;
+        self.b1 = (-2.0 * cos) / a0;
+        self.b2 = (1.0 - alpha * a) / a0;
+        self.a1 = (-2.0 * cos) / a0;
+        self.a2 = (1.0 - alpha / a) / a0;
+    }
+
+    fn reset(&mut self) {
+        self.z1 = 0.0;
+        self.z2 = 0.0;
+    }
+
+    fn process(&mut self, input: f32) -> f32 {
+        let output = self.b0 * input + self.z1;
+        self.z1 = self.b1 * input - self.a1 * output + self.z2;
+        self.z2 = self.b2 * input - self.a2 * output;
+        output
+    }
+}
+
+const EQ_FREQUENCIES: [f32; 10] = [
+    31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0,
+];
+
+#[derive(Default)]
+struct DspChain {
+    eq_left: [Biquad; 10],
+    eq_right: [Biquad; 10],
+    last_eq: [f32; 10],
+    last_rate: u32,
+    compressor_envelope: f32,
+    limiter_envelope: f32,
+}
+
+impl DspChain {
+    fn process(
+        &mut self,
+        samples: &mut [(f32, f32)],
+        dsp: &crate::model::DspSettings,
+        stream: bool,
+        rate: u32,
+    ) {
+        let eq_enabled = if stream { dsp.eq_stream } else { dsp.eq_record };
+        let comp_enabled = dsp.compressor_enabled
+            && if stream {
+                dsp.compressor_stream
+            } else {
+                dsp.compressor_record
+            };
+        let limiter_enabled = dsp.limiter_enabled
+            && if stream {
+                dsp.limiter_stream
+            } else {
+                dsp.limiter_record
+            };
+
+        if eq_enabled {
+            if self.last_eq != dsp.eq || self.last_rate != rate {
+                for index in 0..10 {
+                    self.eq_left[index].set_peaking(
+                        rate as f32,
+                        EQ_FREQUENCIES[index],
+                        dsp.eq[index],
+                        2.0,
+                    );
+                    self.eq_right[index].set_peaking(
+                        rate as f32,
+                        EQ_FREQUENCIES[index],
+                        dsp.eq[index],
+                        2.0,
+                    );
+                    if self.last_eq[index] != dsp.eq[index] {
+                        self.eq_left[index].reset();
+                        self.eq_right[index].reset();
+                    }
+                }
+                self.last_eq = dsp.eq;
+                self.last_rate = rate;
             }
-            thread::sleep(Duration::from_millis(20));
+            for (left, right) in samples.iter_mut() {
+                let mut l = *left;
+                let mut r = *right;
+                for band in 0..10 {
+                    l = self.eq_left[band].process(l);
+                    r = self.eq_right[band].process(r);
+                }
+                *left = l;
+                *right = r;
+            }
+        } else {
+            self.eq_left.iter_mut().for_each(Biquad::reset);
+            self.eq_right.iter_mut().for_each(Biquad::reset);
+            self.last_eq = [f32::NAN; 10];
         }
-    });
+
+        if comp_enabled {
+            let attack = time_coefficient(dsp.compressor_attack_ms.max(0.01), rate);
+            let release = time_coefficient(dsp.compressor_release_ms.max(0.01), rate);
+            let ratio = dsp.compressor_ratio.max(1.0);
+            for (left, right) in samples.iter_mut() {
+                let peak = left.abs().max(right.abs());
+                let peak_db = to_db(peak);
+                let desired = if peak_db > dsp.compressor_threshold_db {
+                    (peak_db - dsp.compressor_threshold_db) * (1.0 - 1.0 / ratio)
+                } else {
+                    0.0
+                };
+                if dsp.aggressive_mode {
+                    self.compressor_envelope = desired;
+                } else if desired > self.compressor_envelope {
+                    self.compressor_envelope += (desired - self.compressor_envelope) * attack;
+                } else {
+                    self.compressor_envelope += (desired - self.compressor_envelope) * release;
+                }
+                let gain = db_to_gain(dsp.compressor_makeup_db - self.compressor_envelope);
+                *left *= gain;
+                *right *= gain;
+            }
+        } else {
+            self.compressor_envelope = 0.0;
+        }
+
+        if limiter_enabled {
+            let ceiling = db_to_gain(dsp.limiter_ceiling_db);
+            let attack = time_coefficient(dsp.limiter_attack_ms.max(0.05), rate);
+            let release = time_coefficient(dsp.limiter_release_ms.max(0.1), rate);
+            for (left, right) in samples.iter_mut() {
+                let peak = left.abs().max(right.abs());
+                let desired = if peak > ceiling {
+                    1.0 - ceiling / peak
+                } else {
+                    0.0
+                };
+                if desired > self.limiter_envelope {
+                    self.limiter_envelope += (desired - self.limiter_envelope) * attack;
+                } else {
+                    self.limiter_envelope += (desired - self.limiter_envelope) * release;
+                }
+                let gain = 1.0 - self.limiter_envelope.clamp(0.0, 0.999);
+                *left = (*left * gain).clamp(-ceiling, ceiling);
+                *right = (*right * gain).clamp(-ceiling, ceiling);
+            }
+        } else {
+            self.limiter_envelope = 0.0;
+        }
+    }
+}
+
+fn block_levels(samples: &[(f32, f32)]) -> (f32, f32) {
+    let mut peak = 0.0_f32;
+    let mut sum = 0.0_f32;
+    for (left, right) in samples {
+        peak = peak.max(left.abs()).max(right.abs());
+        sum += left * left + right * right;
+    }
+    let rms = (sum / (samples.len().max(1) as f32 * 2.0)).sqrt();
+    (to_db(peak), to_db(rms))
+}
+
+fn time_coefficient(ms: f32, rate: u32) -> f32 {
+    let samples = (ms * 0.001 * rate as f32).max(1.0);
+    1.0 - (-1.0 / samples).exp()
+}
+
+fn db_to_gain(db: f32) -> f32 {
+    10.0_f32.powf(db / 20.0)
 }
 
 fn to_db(value: f32) -> f32 {
@@ -287,6 +1208,10 @@ fn to_db(value: f32) -> f32 {
     } else {
         20.0 * value.log10()
     }
+}
+
+fn to_i16(value: f32) -> i16 {
+    (value.clamp(-1.0, 1.0) * 32_767.0).round() as i16
 }
 
 fn encode_db(db: f32) -> u32 {
@@ -302,13 +1227,168 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stereo_duplicates_mono() {
-        let samples = stereo_samples(&[0.0, 0.5, -0.5], 1);
-        assert_eq!(samples, vec![0.0, 0.0, 0.5, 0.5, -0.5, -0.5]);
+    fn delay_cut_discards_buffered_audio() {
+        let mut delay = DelayBuffer::new();
+        let block = |value: i16| vec![value; 4];
+        // target 2 blocks: first block is silence while filling, then delayed output.
+        let (out1, _, status1) = delay.process(block(1), 2, 0, false, false);
+        assert_eq!(status1, DelayStatus::Refilling);
+        assert_eq!(out1, vec![0; 4]);
+        let (out2, _, _) = delay.process(block(2), 2, 0, false, false);
+        assert_eq!(out2, vec![0; 4]);
+        let (out3, _, status3) = delay.process(block(3), 2, 0, false, false);
+        assert_eq!(out3, vec![1; 4]);
+        assert_eq!(status3, DelayStatus::Delaying);
+        // Cut flushes the accident (2 and 3) and refills with silence.
+        let (out4, _, status4) = delay.process(block(4), 2, 1, false, false);
+        assert_eq!(status4, DelayStatus::Refilling);
+        assert_eq!(out4, vec![0; 4]);
+        let (out5, _, _) = delay.process(block(5), 2, 1, false, false);
+        assert_eq!(out5, vec![0; 4]);
+        let (out6, _, _) = delay.process(block(6), 2, 1, false, false);
+        assert_eq!(out6, vec![4; 4]);
     }
 
     #[test]
-    fn silence_is_negative_infinity_floor() {
-        assert_eq!(to_db(0.0), -120.0);
+    fn delay_bypass_is_live() {
+        let mut delay = DelayBuffer::new();
+        let (out, buffered, status) = delay.process(vec![7; 4], 5, 0, true, false);
+        assert_eq!(out, vec![7; 4]);
+        assert_eq!(buffered, 0);
+        assert_eq!(status, DelayStatus::Live);
+    }
+
+    #[test]
+    fn delay_mute_outputs_silence() {
+        let mut delay = DelayBuffer::new();
+        delay.process(vec![1; 4], 1, 0, false, false);
+        let (out, _, status) = delay.process(vec![2; 4], 1, 0, false, true);
+        assert_eq!(out, vec![0; 4]);
+        assert_eq!(status, DelayStatus::Muted);
+    }
+
+    #[test]
+    fn compressor_reduces_loud_signal() {
+        let dsp = crate::model::DspSettings {
+            compressor_threshold_db: -20.0,
+            compressor_ratio: 4.0,
+            limiter_enabled: false,
+            ..crate::model::DspSettings::default()
+        };
+        let mut chain = DspChain::default();
+        let mut samples = vec![(0.8_f32, 0.8_f32); 4800];
+        chain.process(&mut samples, &dsp, true, 48_000);
+        assert!(samples[1000].0.abs() < 0.8);
+    }
+
+    #[test]
+    fn engine_delay_cut_and_refill() {
+        let mut config = EngineConfig::from_config(&crate::model::Config::default(), 50.0);
+        config.sample_rate = 48_000;
+        config.buffer_ms = 20;
+        config.primary_device = DISABLED_INPUT.into();
+        config.secondary_device = DISABLED_INPUT.into();
+        config.primary_muted = true;
+        config.secondary_muted = true;
+        config.player_muted = false;
+        config.player_gain_db = 0.0;
+        config.stream_muted = false;
+        config.stream_gain_db = 0.0;
+        config.master_gain_db = 0.0;
+        config.dsp.eq_stream = false;
+        config.dsp.eq_record = false;
+        config.dsp.compressor_enabled = false;
+        config.dsp.limiter_enabled = false;
+        config.dsp.compressor_stream = false;
+        config.dsp.limiter_stream = false;
+        let engine = AudioEngine::start(config);
+        engine.delay.configure(true, 0.1);
+        {
+            let mut queue = engine.player_queue.lock().unwrap();
+            for _ in 0..100_000 {
+                queue.push_back((0.3, 0.3));
+            }
+        }
+        let mut receiver = engine.stream_tx.subscribe();
+        let mut zero_blocks = 0;
+        let mut seen_signal = false;
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < deadline {
+            match receiver.try_recv() {
+                Ok(frame) => {
+                    let nonzero = frame.pcm.iter().any(|sample| *sample != 0);
+                    if nonzero {
+                        seen_signal = true;
+                        break;
+                    }
+                    zero_blocks += 1;
+                }
+                Err(broadcast::error::TryRecvError::Empty) => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(_) => break,
+            }
+        }
+        assert!(seen_signal, "delayed audio never appeared");
+        assert!(
+            zero_blocks >= 5,
+            "expected refill silence, got {zero_blocks} blocks"
+        );
+        engine.delay.cut();
+        while receiver.try_recv().is_ok() {}
+        let mut zeros_after_cut = 0;
+        let mut in_refill = false;
+        let mut signal_after_cut = false;
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < deadline {
+            match receiver.try_recv() {
+                Ok(frame) => {
+                    if frame.pcm.iter().any(|sample| *sample != 0) {
+                        if in_refill {
+                            signal_after_cut = true;
+                            break;
+                        }
+                    } else {
+                        in_refill = true;
+                        zeros_after_cut += 1;
+                    }
+                }
+                Err(broadcast::error::TryRecvError::Empty) => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(_) => break,
+            }
+        }
+        assert!(signal_after_cut, "delayed audio did not resume after cut");
+        assert!(
+            (4..=8).contains(&zeros_after_cut),
+            "expected about 5 refill blocks after cut, got {zeros_after_cut}"
+        );
+    }
+
+    #[test]
+    fn eq_boosts_band() {
+        let mut eq = [0.0_f32; 10];
+        eq[5] = 12.0;
+        let dsp = crate::model::DspSettings {
+            compressor_enabled: false,
+            limiter_enabled: false,
+            eq,
+            ..crate::model::DspSettings::default()
+        };
+        let mut chain = DspChain::default();
+        let rate = 48_000.0_f32;
+        let mut samples: Vec<(f32, f32)> = (0..4800)
+            .map(|index| {
+                let value = (index as f32 * 2.0 * std::f32::consts::PI * 1000.0 / rate).sin() * 0.2;
+                (value, value)
+            })
+            .collect();
+        chain.process(&mut samples, &dsp, true, 48_000);
+        let peak = samples[2400..]
+            .iter()
+            .map(|(l, _)| l.abs())
+            .fold(0.0_f32, f32::max);
+        assert!(peak > 0.6, "peak={peak}");
     }
 }

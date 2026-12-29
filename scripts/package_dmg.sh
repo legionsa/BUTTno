@@ -8,13 +8,14 @@ BUILD_DIR="$ROOT/target/release"
 DIST_DIR="$ROOT/dist"
 APP_DIR="$DIST_DIR/$APP_NAME.app"
 DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}.dmg"
-STAGING="$DIST_DIR/dmg-staging"
+STAGING="$(mktemp -d "${TMPDIR:-/tmp}/buttno-dmg.XXXXXX")"
+trap 'rm -rf "$STAGING"' EXIT
 
 cd "$ROOT"
 cargo build --release
 
 rm -rf "$APP_DIR" "$STAGING" "$DMG_PATH"
-mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$STAGING"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BUILD_DIR/buttno" "$APP_DIR/Contents/MacOS/buttno"
 chmod +x "$APP_DIR/Contents/MacOS/buttno"
@@ -39,14 +40,25 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>BUTTno needs microphone access to capture audio for streaming and recording.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>BUTTno uses the local network for streaming servers, listener statistics and remote control.</string>
+  <key>NSAppleEventsUsageDescription</key><string>BUTTno reads the current track from Music, Spotify or Vox when player metadata is enabled.</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
 </dict>
 </plist>
 PLIST
 
+if command -v codesign >/dev/null 2>&1; then
+  codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+fi
+
+mkdir -p "$STAGING"
 cp -R "$APP_DIR" "$STAGING/"
 ln -s /Applications "$STAGING/Applications"
 
-hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH" >/dev/null
-rm -rf "$STAGING"
+TMP_DMG="$(mktemp -t buttno-dmg).dmg"
+rm -f "$TMP_DMG"
+diskutil image create from "$STAGING" --volumeName "${APP_NAME} ${VERSION}" --format UDZO "$TMP_DMG" >/dev/null
+mv "$TMP_DMG" "$DMG_PATH"
 
 echo "$DMG_PATH"
