@@ -467,6 +467,7 @@ pub struct AudioEngine {
     pub delay: Arc<DelayControl>,
     config: Arc<RwLock<EngineConfig>>,
     warning: Arc<Mutex<Option<String>>>,
+    capture_generation: Arc<AtomicU64>,
 }
 
 impl AudioEngine {
@@ -484,6 +485,7 @@ impl AudioEngine {
         let delay = Arc::new(DelayControl::default());
         let shared_config = Arc::new(RwLock::new(config));
         let warning = Arc::new(Mutex::new(None));
+        let capture_generation = Arc::new(AtomicU64::new(0));
 
         let thread = MixerThread {
             config: shared_config.clone(),
@@ -499,6 +501,7 @@ impl AudioEngine {
             record_rms: record_rms.clone(),
             delay: delay.clone(),
             warning: warning.clone(),
+            capture_generation: capture_generation.clone(),
         };
         thread::Builder::new()
             .name("buttno-audio".into())
@@ -519,6 +522,7 @@ impl AudioEngine {
             delay,
             config: shared_config,
             warning,
+            capture_generation,
         }
     }
 
@@ -526,6 +530,10 @@ impl AudioEngine {
         if let Ok(mut guard) = self.config.write() {
             *guard = config;
         }
+    }
+
+    pub fn restart_capture(&self) {
+        self.capture_generation.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn warning(&self) -> Option<String> {
@@ -575,6 +583,7 @@ struct MixerThread {
     record_rms: Arc<AtomicU32>,
     delay: Arc<DelayControl>,
     warning: Arc<Mutex<Option<String>>>,
+    capture_generation: Arc<AtomicU64>,
 }
 
 impl MixerThread {
@@ -598,7 +607,8 @@ impl MixerThread {
             let block_frames = ((rate as u64 * buffer_ms as u64) / 1000).max(256) as usize;
             let block_duration = Duration::from_secs_f64(block_frames as f64 / rate as f64);
             let next_signature = format!(
-                "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}{}",
+                "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}{}",
+                self.capture_generation.load(Ordering::Relaxed),
                 rate,
                 config.primary_device,
                 config.secondary_device,

@@ -238,6 +238,9 @@ pub struct ButtApp {
     update_auto_checked: bool,
     pub(crate) update_check_manual: bool,
     last_audio_warning: Option<String>,
+    pub(crate) show_microphone_prompt: bool,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    mic_permission_checked: bool,
 }
 
 impl ButtApp {
@@ -403,6 +406,8 @@ impl ButtApp {
             update_auto_checked: false,
             update_check_manual: false,
             last_audio_warning: None,
+            show_microphone_prompt: false,
+            mic_permission_checked: false,
         };
         app.audio
             .delay
@@ -572,11 +577,55 @@ impl ButtApp {
             let message = format!("Audio input: {warning}");
             self.set_status(message.clone(), true);
             self.show_toast(message, true);
+            #[cfg(target_os = "windows")]
+            if warning.contains("config failed")
+                || warning.contains("unavailable")
+                || warning.contains("stream failed")
+                || warning.contains("not found")
+            {
+                self.show_microphone_prompt = true;
+            }
         } else if self.last_audio_warning.is_some() {
             self.set_status("Audio input is active", false);
             self.show_toast("Audio input is active", false);
         }
         self.last_audio_warning = warning;
+    }
+
+    pub(crate) fn open_microphone_settings(&mut self) {
+        #[cfg(target_os = "macos")]
+        let result = std::process::Command::new("open")
+            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+            .spawn();
+        #[cfg(target_os = "windows")]
+        let result = std::process::Command::new("explorer.exe")
+            .arg("ms-settings:privacy-microphone")
+            .spawn();
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let result: std::io::Result<()> = Err(std::io::Error::other(
+            "opening microphone settings is not supported on this platform",
+        ));
+        match result {
+            Ok(_) => self.set_status("Opened microphone privacy settings", false),
+            Err(error) => {
+                self.set_status(format!("Could not open microphone settings: {error}"), true)
+            }
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn check_windows_microphone_permission(&mut self) {
+        if self.mic_permission_checked {
+            return;
+        }
+        self.mic_permission_checked = true;
+        if windows_microphone_privacy_state() == Some(false) {
+            self.show_microphone_prompt = true;
+            self.set_status(
+                "Microphone access is blocked in Windows Privacy settings",
+                true,
+            );
+        }
     }
 
     pub(crate) fn sync_audio(&mut self) {
@@ -2768,6 +2817,8 @@ impl eframe::App for ButtApp {
         self.apply_viewport_settings(ctx);
         self.sync_audio();
         self.check_audio_warning();
+        #[cfg(target_os = "windows")]
+        self.check_windows_microphone_permission();
         if let Some(path) = self.screenshot_path.clone() {
             let shot = ctx.input(|input| {
                 input.events.iter().find_map(|event| match event {
@@ -3865,4 +3916,59 @@ fn format_bytes(bytes: u64) -> String {
     } else {
         format!("{bytes} B")
     }
+}
+
+#[cfg(target_os = "windows")]
+fn windows_reg_string(subkey: &str, value: &str) -> Option<String> {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+    let subkey: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let value: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut size = 0_u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut size,
+        )
+    };
+    if status != 0 || size == 0 {
+        return None;
+    }
+    let mut buffer = vec![0_u16; (size as usize / 2) + 1];
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            buffer.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    let length = (size as usize / 2).saturating_sub(1).min(buffer.len());
+    Some(String::from_utf16_lossy(&buffer[..length]))
+}
+
+#[cfg(target_os = "windows")]
+fn windows_microphone_privacy_state() -> Option<bool> {
+    let base = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone";
+    for key in [format!("{base}\\NonPackaged"), base.to_string()] {
+        if let Some(value) = windows_reg_string(&key, "Value") {
+            if value.eq_ignore_ascii_case("Deny") {
+                return Some(false);
+            }
+            if value.eq_ignore_ascii_case("Allow") {
+                return Some(true);
+            }
+        }
+    }
+    None
 }

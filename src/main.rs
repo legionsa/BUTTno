@@ -20,6 +20,8 @@ use eframe::NativeOptions;
 use egui::ViewportBuilder;
 
 fn main() -> eframe::Result<()> {
+    #[cfg(target_os = "windows")]
+    set_windows_app_id();
     #[cfg(all(target_os = "windows", not(debug_assertions)))]
     attach_parent_console();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -105,7 +107,7 @@ fn main() -> eframe::Result<()> {
             };
             let handle = runtime.handle().clone();
             let result = eframe::run_native(
-                "BUTTno 0.3.6a",
+                "BUTTno 0.3.6b",
                 native_options,
                 Box::new(move |cc| Ok(Box::new(ButtApp::new(cc, handle, options)))),
             );
@@ -141,5 +143,16 @@ fn attach_parent_console() {
                 SetStdHandle(STD_ERROR_HANDLE, handle);
             }
         }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn set_windows_app_id() {
+    let wide: Vec<u16> = "Legionsa.BUTTno"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(wide.as_ptr());
     }
 }

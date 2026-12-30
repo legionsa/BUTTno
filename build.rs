@@ -70,7 +70,7 @@ fn main() {
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     let cargo_version = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.3.3-a".into());
     let version =
-        env::var("BUTTNO_DISPLAY_VERSION").unwrap_or_else(|_| cargo_version.replace("-a", "a"));
+        env::var("BUTTNO_DISPLAY_VERSION").unwrap_or_else(|_| cargo_version.replace('-', ""));
     let version_parts: Vec<u16> = version
         .split('.')
         .take(4)

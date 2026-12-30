@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="BUTTno"
 VERSION="$(grep '^version' "$ROOT/Cargo.toml" | head -1 | sed 's/.*"\(.*\)"/\1/')"
-VERSION="${VERSION/-a/a}"
+VERSION="${VERSION//-/}"
 export BUTTNO_PUBLIC_BUILD="${BUTTNO_PUBLIC_BUILD:-1}"
 export BUTTNO_DISPLAY_VERSION="$VERSION"
 BUILD_DIR="$ROOT/target/release"

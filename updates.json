@@ -1,19 +1,19 @@
 {
-  "version": "0.3.6a",
+  "version": "0.3.6b",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.6a: opens the concrete default Windows capture endpoint with an asInvoker trustInfo manifest so BUTTno is detected by Windows Settings > Privacy & security > Microphone and requests mic permission like BUTT, keeps all CPAL sample formats, loopback devices, encrypted credentials, notices, shortcuts, toasts, and previous fixes.",
+  "notes": "BUTTno 0.3.6b: Windows microphone permission dialog with Open Microphone settings (ms-settings:privacy-microphone) and Retry microphone, registry microphone consent detection, explicit AppUserModelID, concrete default capture endpoint and trustInfo manifest, all CPAL sample formats, loopback inputs, encrypted credentials, third-party notices, shortcuts, toasts, opt-in auto recording, delay, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6a.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6a/BUTTno-0.3.6a.dmg",
-      "sha256": "891a8af18dd091912b196430bfba9e830d1c93f460b9227456a85fc31cbb1689",
-      "size": 11910656
+      "name": "BUTTno-0.3.6b.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6b/BUTTno-0.3.6b.dmg",
+      "sha256": "548cbd0733559011f7d1eb18656b83ac14d8c89597775821fe941850d7ee4cc7",
+      "size": 11905024
     },
     "windows": {
-      "name": "BUTTno-0.3.6a-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6a/BUTTno-0.3.6a-windows-x64.exe",
-      "sha256": "3c7260f91693eb17f11e3f8dd324404d38e48651276e4ce7c71a7aae56ee7fa8",
-      "size": 27880960
+      "name": "BUTTno-0.3.6b-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6b/BUTTno-0.3.6b-windows-x64.exe",
+      "sha256": "39dad20c4f6a44b1699a3868fb473b53476e4b0222335f7ef7ef1af0686b40c4",
+      "size": 27894272
     }
   }
 }

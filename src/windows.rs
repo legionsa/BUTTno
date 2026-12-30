@@ -203,6 +203,63 @@ impl ButtApp {
                 self.show_confirm_disconnect = false;
             }
         }
+        if self.show_microphone_prompt {
+            let mut open_settings = false;
+            let mut retry = false;
+            let mut close = false;
+            egui::Window::new("Microphone permission")
+                .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    ui.set_width(460.0);
+                    ui.label(
+                        RichText::new("BUTTno needs microphone access")
+                            .size(15.0)
+                            .strong(),
+                    );
+                    ui.label(
+                        "Windows blocks microphone capture for desktop apps until access is allowed. Open Windows Settings > Privacy & security > Microphone, turn on Let desktop apps access your microphone (and allow BUTTno if it is listed), then return and retry.",
+                    );
+                    ui.horizontal(|ui| {
+                        if button_with_icon(
+                            ui,
+                            None,
+                            "Open Microphone settings",
+                            ButtonKind::Primary,
+                            self.palette,
+                        )
+                        .clicked()
+                        {
+                            open_settings = true;
+                        }
+                        if button_with_icon(
+                            ui,
+                            None,
+                            "Retry microphone",
+                            ButtonKind::Secondary,
+                            self.palette,
+                        )
+                        .clicked()
+                        {
+                            retry = true;
+                        }
+                        if ui.button("Not now").clicked() {
+                            close = true;
+                        }
+                    });
+                });
+            if open_settings {
+                self.open_microphone_settings();
+                self.show_microphone_prompt = false;
+            } else if retry {
+                self.audio.restart_capture();
+                self.show_microphone_prompt = false;
+                self.show_toast("Retrying microphone capture", false);
+            } else if close {
+                self.show_microphone_prompt = false;
+            }
+        }
         if self.show_confirm_quit {
             let mut quit = false;
             let mut cancel = false;
@@ -570,7 +627,7 @@ impl ButtApp {
             )
             .wrap(),
         );
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             if button_with_icon(
                 ui,
@@ -581,15 +638,13 @@ impl ButtApp {
             )
             .clicked()
             {
-                let _ = std::process::Command::new("open")
-                    .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
-                    .spawn();
+                self.open_microphone_settings();
             }
         }
         #[cfg(target_os = "windows")]
         {
             ui.label(
-                RichText::new("On Windows, enable Settings > Privacy & security > Microphone > Let desktop apps access your microphone.")
+                RichText::new("Windows does not show a per-app microphone prompt on every version. Open Microphone settings, enable Let desktop apps access your microphone, then click Retry microphone. On Windows 11 24H2+ the system prompt appears when capture starts.")
                     .size(11.0)
                     .color(palette.muted),
             );
