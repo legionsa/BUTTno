@@ -1,19 +1,19 @@
 {
-  "version": "0.3.3a",
+  "version": "0.3.4",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.3a: credentials are encrypted at rest with ChaCha20-Poly1305 and a 0600 key file, legacy plaintext configs migrate on save, local prefill defaults are disabled in public builds, full third-party notices and license texts are generated from Cargo.lock, plus station enable/disable, Connect All and Disconnect All respecting enabled stations, Cmd/Ctrl+Shift+C/D/R/S shortcuts, confirmation dialogs, toasts, docked Settings footer, off-by-default auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, atomic config backups, and Windows x64 build.",
+  "notes": "BUTTno 0.3.4: input device list now detects output devices as [Loopback] capture inputs like BUTT (Windows WASAPI loopback and macOS 14.6+ Core Audio process tap), numbered device labels with Default PCM device, legacy device names preserved, encrypted credentials, generated third-party notices, station enable/disable, shortcuts, toasts, docked Settings footer, off-by-default auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, atomic backups, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.3a.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a.dmg",
-      "sha256": "bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314",
-      "size": 11894272
+      "name": "BUTTno-0.3.4.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4.dmg",
+      "sha256": "e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab",
+      "size": 11897344
     },
     "windows": {
-      "name": "BUTTno-0.3.3a-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a-windows-x64.exe",
-      "sha256": "e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b",
-      "size": 27811328
+      "name": "BUTTno-0.3.4-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4-windows-x64.exe",
+      "sha256": "7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f",
+      "size": 27825664
     }
   }
 }

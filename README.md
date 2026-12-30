@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.3a-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.4-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -23,23 +23,23 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.3a.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3a.dmg) | 11,894,272 bytes (11 MB) | `bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314` |
-| Windows x64 | [BUTTno-0.3.3a-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3a-windows-x64.exe) | 27,811,328 bytes (26 MB) | `e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b` |
+| macOS Apple Silicon | [BUTTno-0.3.4.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.4.dmg) | 11,897,344 bytes (11 MB) | `e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab` |
+| Windows x64 | [BUTTno-0.3.4-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.4-windows-x64.exe) | 27,825,664 bytes (26 MB) | `7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.3a.dmg`
-- `dist/BUTTno-0.3.3a-windows-x64.exe`
+- `dist/BUTTno-0.3.4.dmg`
+- `dist/BUTTno-0.3.4-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314  BUTTno-0.3.3a.dmg
-e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b  BUTTno-0.3.3a-windows-x64.exe
+e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab  BUTTno-0.3.4.dmg
+7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f  BUTTno-0.3.4-windows-x64.exe
 ```
 
 macOS:
@@ -51,12 +51,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.3a-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.4-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.3a implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.4 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -87,21 +87,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.3a",
+  "version": "0.3.4",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.3a.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a.dmg",
-      "sha256": "bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314",
-      "size": 11894272
+      "name": "BUTTno-0.3.4.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4.dmg",
+      "sha256": "e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab",
+      "size": 11897344
     },
     "windows": {
-      "name": "BUTTno-0.3.3a-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a-windows-x64.exe",
-      "sha256": "e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b",
-      "size": 27811328
+      "name": "BUTTno-0.3.4-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4-windows-x64.exe",
+      "sha256": "7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f",
+      "size": 27825664
     }
   }
 }
@@ -136,7 +136,7 @@ The app bundle declares the required privacy keys in `Info.plist`:
 
 On first capture, macOS prompts for microphone access. This release was launched from the packaged bundle and verified: the main level meter captured live input and no audio warning was shown. The local command server listens on `127.0.0.1:1256`. Outgoing connections to Icecast, Shoutcast, and WHIP do not need an extra macOS permission; enabling **Allow remote hosts** can trigger the Local Network prompt.
 
-If the input level stays at silence, open **Settings > Audio > Streaming permissions** and click **Open Microphone settings**, or go to **System Settings > Privacy & Security > Microphone** and enable BUTTno. Player metadata additionally requires **Automation** permission for Music, Spotify, or Vox. The packaged app is ad-hoc signed; Gatekeeper may require right-click **Open** because it is not notarized.
+If the input level stays at silence, open **Settings > Audio > Streaming permissions** and click **Open Microphone settings**, or go to **System Settings > Privacy & Security > Microphone** and enable BUTTno. Player metadata additionally requires **Automation** permission for Music, Spotify, or Vox. Output devices used as loopback inputs need macOS 14.6 or newer and may trigger the System Audio Recording permission. The packaged app is ad-hoc signed; Gatekeeper may require right-click **Open** because it is not notarized.
 
 ### Windows
 
@@ -150,7 +150,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 - **Main window**: full-height sidebar navigation with Hugeicons, dot-matrix display with cycleable online time, data sent, recording time, data recorded and On Air state, functional Stream/Record VU meter tabs (solid/gradient), gain slider (-24..+24 dB, double-click reset, right-click numeric entry, disable option), broadcast delay controls with Seconds/Minutes dropdown, and flat station, song-source and recording panes.
 - **Interface**: Server Manager form scrolls with a fixed Save and Cancel footer so every field and action stays reachable. macOS 27 Golden Gate layout principles (full-height sidebar, flat content plane, hairline dividers, restrained Liquid Glass style on transient windows, SF Pro and SF Mono typography, dark and light appearances, accessible contrast). All icons are Hugeicons Stroke Rounded SVGs under the MIT license (see `assets/icons/LICENSE.md`).
 - **App icon**: original glassmorphic squircle icon with violet broadcast waves, a glossy purple sphere, and a diagonal frosted glass capsule, stored as `assets/icon.png`, `assets/BUTTno.icns`, `assets/icon.iconset`, and `assets/BUTTno.ico`.
-- **Audio**: primary/secondary input device selection, remember device by name or ID, device rescanning, sample-rate and buffer settings, per-input channel mapping, mono/stereo stream and recording channel modes, auto ducking, independent signal-present/silent thresholds, automatic stream/recording triggers with duration timers.
+- **Audio**: primary/secondary input device selection with numbered input list like BUTT, including all output devices detected as `[Loopback]` capture inputs (Windows WASAPI loopback; macOS 14.6+ Core Audio process tap), remember device by name or ID, device rescanning, sample-rate and buffer settings, per-input channel mapping, mono/stereo stream and recording channel modes, auto ducking, independent signal-present/silent thresholds, automatic stream/recording triggers with duration timers. Legacy plain device names and the default PCM device continue to resolve.
 - **Mixer**: per-source faders (Input 1, Input 2, Audio Player, Streaming, Recording, Master), mute buttons, crossfader (left/right blend), live application, double-click reset.
 - **Streaming**: Icecast (PUT with SOURCE fallback), Shoutcast 1 source protocol with Shoutcast 2 password syntax (`user:password:#streamid`), WebRTC WHIP with Opus, ICE servers and bearer tokens. Auto-reconnect modes, intro/outro files, custom listener URL/mountpoint, inline ICY metadata, expanded stream infos (`%N` and date variables), SSL/TLS with per-server certificate trust/revoke and custom CA file/folder.
 - **Encoders**: MP3 (LAME), AAC-LC (pure Rust), Opus (libopus, fixed 48 kHz), Ogg Vorbis (libvorbis), FLAC and WAV. Separate encoders for streaming and recording.

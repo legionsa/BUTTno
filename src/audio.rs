@@ -14,34 +14,139 @@ pub struct AudioFrame {
     pub pcm: Vec<i16>,
 }
 
-pub fn input_device_names() -> Vec<String> {
-    let host = cpal::default_host();
-    let mut names = Vec::new();
-    if let Ok(devices) = host.input_devices() {
-        for device in devices {
-            names.push(device.to_string());
-        }
-    }
-    names
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceOption {
+    pub value: String,
+    pub label: String,
 }
 
-pub fn input_device_id(name: &str) -> String {
-    let trimmed = name.trim();
+fn host_backend_label() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Core Audio"
+    } else if cfg!(target_os = "windows") {
+        "Windows WASAPI"
+    } else {
+        "Audio"
+    }
+}
+
+fn parse_device_value(value: &str) -> (Option<bool>, &str) {
+    if let Some(rest) = value.strip_prefix("loopback:") {
+        (Some(true), rest)
+    } else if let Some(rest) = value.strip_prefix("input:") {
+        (Some(false), rest)
+    } else {
+        (None, value)
+    }
+}
+
+pub fn input_device_options() -> Vec<DeviceOption> {
+    let host = cpal::default_host();
+    let mut options = vec![DeviceOption {
+        value: "Default input".into(),
+        label: "0: Default PCM device (default)".into(),
+    }];
+    let mut input_names = Vec::new();
+    let mut index = 1;
+    if let Ok(devices) = host.input_devices() {
+        for device in devices {
+            let name = device.to_string();
+            input_names.push(name.to_ascii_lowercase());
+            options.push(DeviceOption {
+                value: format!("input:{name}"),
+                label: format!("{index}: {name} [{}]", host_backend_label()),
+            });
+            index += 1;
+        }
+    }
+    if let Ok(devices) = host.output_devices() {
+        for device in devices {
+            let name = device.to_string();
+            if input_names
+                .iter()
+                .any(|input| input.eq_ignore_ascii_case(&name))
+            {
+                continue;
+            }
+            options.push(DeviceOption {
+                value: format!("loopback:{name}"),
+                label: format!("{index}: {name} [Loopback] [{}]", host_backend_label()),
+            });
+            index += 1;
+        }
+    }
+    options
+}
+
+pub fn device_display_label(value: &str, options: &[DeviceOption]) -> String {
+    let trimmed = value.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("default input")
+        || trimmed.eq_ignore_ascii_case("default pcm device (default)")
+        || trimmed.eq_ignore_ascii_case("0: default pcm device (default)")
+    {
+        return "0: Default PCM device (default)".into();
+    }
+    if let Some(option) = options.iter().find(|option| option.value == value) {
+        return option.label.clone();
+    }
+    let (_, raw_name) = parse_device_value(trimmed);
+    if let Some(option) = options.iter().find(|option| {
+        let (_, option_name) = parse_device_value(&option.value);
+        option_name.eq_ignore_ascii_case(raw_name)
+    }) {
+        return option.label.clone();
+    }
+    format!("Unavailable: {trimmed}")
+}
+
+fn device_id_for_value(value: &str) -> String {
+    let trimmed = value.trim();
     if trimmed.is_empty()
         || trimmed.eq_ignore_ascii_case("default input")
         || trimmed.eq_ignore_ascii_case("disabled")
+        || trimmed.eq_ignore_ascii_case("default pcm device (default)")
+        || trimmed.eq_ignore_ascii_case("0: default pcm device (default)")
     {
         return String::new();
     }
     let host = cpal::default_host();
-    if let Ok(devices) = host.input_devices() {
-        for device in devices {
-            if device.to_string().eq_ignore_ascii_case(trimmed) {
+    let (kind, raw_name) = parse_device_value(trimmed);
+    let lookup = |devices: Vec<cpal::Device>| -> String {
+        for device in &devices {
+            if device.to_string().eq_ignore_ascii_case(raw_name) {
                 return device.id().map(|id| id.to_string()).unwrap_or_default();
             }
         }
+        String::new()
+    };
+    match kind {
+        Some(true) => host
+            .output_devices()
+            .map(|devices| lookup(devices.collect()))
+            .unwrap_or_default(),
+        Some(false) => host
+            .input_devices()
+            .map(|devices| lookup(devices.collect()))
+            .unwrap_or_default(),
+        None => {
+            let input_id = host
+                .input_devices()
+                .map(|devices| lookup(devices.collect()))
+                .unwrap_or_default();
+            if !input_id.is_empty() {
+                input_id
+            } else {
+                host.output_devices()
+                    .map(|devices| lookup(devices.collect()))
+                    .unwrap_or_default()
+            }
+        }
     }
-    String::new()
+}
+
+pub fn input_device_id(value: &str) -> String {
+    device_id_for_value(value)
 }
 
 pub fn output_device_names() -> Vec<String> {
@@ -57,13 +162,10 @@ pub fn output_device_names() -> Vec<String> {
 
 pub fn list_audio_devices() -> String {
     let mut output = String::new();
-    output.push_str("Input devices:\n");
-    let inputs = input_device_names();
-    if inputs.is_empty() {
-        output.push_str("  (none)\n");
-    }
-    for name in inputs {
-        output.push_str(&format!("  {name}\n"));
+    output.push_str("Input and loopback capture devices:\n");
+    let options = input_device_options();
+    for option in options {
+        output.push_str(&format!("  {}\n", option.label));
     }
     output.push_str("Output devices:\n");
     let outputs = output_device_names();
@@ -297,7 +399,12 @@ impl EngineConfig {
         let gain = |index: usize| config.mixer.get(index).map(|c| c.gain_db).unwrap_or(0.0);
         let muted = |index: usize| config.mixer.get(index).map(|c| c.muted).unwrap_or(false);
         let resolve_device = |name: &str| {
-            if name.trim().is_empty() || name.eq_ignore_ascii_case("default input") {
+            let trimmed = name.trim();
+            if trimmed.is_empty()
+                || trimmed.eq_ignore_ascii_case("default input")
+                || trimmed.eq_ignore_ascii_case("default pcm device (default)")
+                || trimmed.eq_ignore_ascii_case("0: default pcm device (default)")
+            {
                 String::new()
             } else {
                 name.to_string()
@@ -808,32 +915,60 @@ fn resolve_input_device(
     name: &str,
     id: &str,
     remember_by_id: bool,
-) -> (Option<cpal::Device>, bool) {
-    if name.trim().is_empty() {
-        return (host.default_input_device(), true);
+) -> (Option<cpal::Device>, bool, bool) {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("default input")
+        || trimmed.eq_ignore_ascii_case("default pcm device (default)")
+        || trimmed.eq_ignore_ascii_case("0: default pcm device (default)")
+    {
+        return (host.default_input_device(), true, false);
     }
-    if let Ok(devices) = host.input_devices() {
+    let (kind, raw_name) = parse_device_value(trimmed);
+    let find = |devices: Vec<cpal::Device>| -> Option<cpal::Device> {
         if remember_by_id && !id.is_empty() {
-            let candidates: Vec<cpal::Device> = devices.collect();
-            for device in &candidates {
+            for device in &devices {
                 if device.id().map(|value| value.to_string()).as_deref() == Ok(id) {
-                    return (Some(device.clone()), true);
-                }
-            }
-            for device in candidates {
-                if device.to_string().eq_ignore_ascii_case(name) {
-                    return (Some(device), true);
-                }
-            }
-        } else {
-            for device in devices {
-                if device.to_string().eq_ignore_ascii_case(name) {
-                    return (Some(device), true);
+                    return Some(device.clone());
                 }
             }
         }
+        for device in &devices {
+            if device.to_string().eq_ignore_ascii_case(raw_name) {
+                return Some(device.clone());
+            }
+        }
+        None
+    };
+    let find_input = || {
+        host.input_devices()
+            .ok()
+            .and_then(|devices| find(devices.collect()))
+    };
+    let find_output = || {
+        host.output_devices()
+            .ok()
+            .and_then(|devices| find(devices.collect()))
+    };
+    match kind {
+        Some(false) => match find_input() {
+            Some(device) => (Some(device), true, false),
+            None => (host.default_input_device(), false, false),
+        },
+        Some(true) => match find_output() {
+            Some(device) => (Some(device), true, true),
+            None => (host.default_input_device(), false, false),
+        },
+        None => {
+            if let Some(device) = find_input() {
+                (Some(device), true, false)
+            } else if let Some(device) = find_output() {
+                (Some(device), true, true)
+            } else {
+                (host.default_input_device(), false, false)
+            }
+        }
     }
-    (host.default_input_device(), false)
 }
 
 const DISABLED_INPUT: &str = "__disabled__";
@@ -853,10 +988,11 @@ fn build_input(
     if name == DISABLED_INPUT {
         return InputRuntime::default();
     }
-    let (device, matched) = resolve_input_device(host, name, id, remember_by_id);
+    let (device, matched, is_loopback) = resolve_input_device(host, name, id, remember_by_id);
     if !matched && !name.trim().is_empty() {
+        let (_, raw_name) = parse_device_value(name);
         warnings.push(format!(
-            "{label} device '{name}' not found, using default input. Check System Settings > Privacy & Security > Microphone if capture is blocked."
+            "{label} device '{raw_name}' not found, using default input. Check System Settings > Privacy & Security > Microphone if capture is blocked."
         ));
     }
     let Some(device) = device else {
@@ -865,12 +1001,20 @@ fn build_input(
         ));
         return InputRuntime::default();
     };
-    let supported = match device.default_input_config() {
+    let config_result = if is_loopback {
+        device.default_output_config()
+    } else {
+        device.default_input_config()
+    };
+    let supported = match config_result {
         Ok(supported) => supported,
         Err(error) => {
-            warnings.push(format!(
-                "{label} config failed: {error}. Check System Settings > Privacy & Security > Microphone."
-            ));
+            let hint = if is_loopback {
+                "Loopback capture requires macOS 14.6+ with Core Audio taps or Windows WASAPI shared mode."
+            } else {
+                "Check System Settings > Privacy & Security > Microphone."
+            };
+            warnings.push(format!("{label} config failed: {error}. {hint}"));
             return InputRuntime::default();
         }
     };
@@ -898,9 +1042,12 @@ fn build_input(
         Ok(stream) => match stream.play() {
             Ok(()) => Some(stream),
             Err(error) => {
-                warnings.push(format!(
-                    "start {label} stream failed: {error}. Check System Settings > Privacy & Security > Microphone."
-                ));
+                let hint = if is_loopback {
+                    "Loopback capture requires macOS 14.6+ with Core Audio taps or Windows WASAPI shared mode."
+                } else {
+                    "Check System Settings > Privacy & Security > Microphone."
+                };
+                warnings.push(format!("start {label} stream failed: {error}. {hint}"));
                 None
             }
         },
@@ -1255,6 +1402,50 @@ mod tests {
         assert_eq!(out5, vec![0; 4]);
         let (out6, _, _) = delay.process(block(6), 2, 1, false, false);
         assert_eq!(out6, vec![4; 4]);
+    }
+
+    #[test]
+    fn device_display_labels_handle_defaults_and_legacy_names() {
+        let options = vec![
+            DeviceOption {
+                value: "Default input".into(),
+                label: "0: Default PCM device (default)".into(),
+            },
+            DeviceOption {
+                value: "input:MacBook Microphone".into(),
+                label: "1: MacBook Microphone [Core Audio]".into(),
+            },
+            DeviceOption {
+                value: "loopback:MacBook Speakers".into(),
+                label: "2: MacBook Speakers [Loopback] [Core Audio]".into(),
+            },
+        ];
+        assert_eq!(
+            device_display_label("", &options),
+            "0: Default PCM device (default)"
+        );
+        assert_eq!(
+            device_display_label("Default input", &options),
+            "0: Default PCM device (default)"
+        );
+        assert_eq!(
+            device_display_label("input:MacBook Microphone", &options),
+            "1: MacBook Microphone [Core Audio]"
+        );
+        assert_eq!(
+            device_display_label("MacBook Speakers", &options),
+            "2: MacBook Speakers [Loopback] [Core Audio]"
+        );
+        assert_eq!(
+            device_display_label("loopback:MacBook Speakers", &options),
+            "2: MacBook Speakers [Loopback] [Core Audio]"
+        );
+        assert_eq!(
+            parse_device_value("loopback:Speakers"),
+            (Some(true), "Speakers")
+        );
+        assert_eq!(parse_device_value("input:Mic"), (Some(false), "Mic"));
+        assert_eq!(parse_device_value("LegacyMic"), (None, "LegacyMic"));
     }
 
     #[test]

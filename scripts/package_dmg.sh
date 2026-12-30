@@ -44,6 +44,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>BUTTno needs microphone access to capture audio for streaming and recording.</string>
   <key>NSLocalNetworkUsageDescription</key><string>BUTTno uses the local network for streaming servers, listener statistics and remote control.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>BUTTno records system audio when an output device is selected as a loopback input.</string>
   <key>NSAppleEventsUsageDescription</key><string>BUTTno reads the current track from Music, Spotify or Vox when player metadata is enabled.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>

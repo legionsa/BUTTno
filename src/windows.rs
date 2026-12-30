@@ -363,7 +363,7 @@ impl ButtApp {
         section_heading(ui, "Audio devices", palette);
         ui.horizontal(|ui| {
             if ui.button("Update device list").clicked() {
-                self.audio_devices = audio::input_device_names();
+                self.audio_devices = audio::input_device_options();
                 self.output_devices = audio::output_device_names();
             }
             ComboBox::from_id_salt("remember-by")
@@ -383,35 +383,40 @@ impl ButtApp {
                     .color(palette.muted),
             );
         });
-        let mut input_options = vec!["Default input".to_string()];
-        input_options.extend(self.audio_devices.clone());
-        let mut secondary_options = vec!["Disabled".to_string(), "Default input".to_string()];
+        let input_options = self.audio_devices.clone();
+        let mut secondary_options = vec![audio::DeviceOption {
+            value: "Disabled".into(),
+            label: "Disabled".into(),
+        }];
         secondary_options.extend(self.audio_devices.clone());
         egui::Grid::new("audio-devices")
             .num_columns(2)
             .spacing([12.0, 8.0])
             .show(ui, |ui| {
                 ui.label("Primary input");
-                string_combo(
+                device_combo(
                     ui,
                     "input1",
                     &mut self.config.audio.input_1,
                     &input_options,
-                    "Default input",
                     280.0,
                 );
                 ui.end_row();
                 ui.label("Secondary input");
-                string_combo(
+                device_combo(
                     ui,
                     "input2",
                     &mut self.config.audio.input_2,
                     &secondary_options,
-                    "Disabled",
                     280.0,
                 );
                 ui.end_row();
             });
+        ui.label(
+            RichText::new("Output devices are listed as [Loopback] inputs when they can be captured as system audio. macOS loopback capture requires macOS 14.6+ (Core Audio tap); Windows uses WASAPI loopback.")
+                .size(11.0)
+                .color(palette.muted),
+        );
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.config.audio.input_1_mono, "Input 1 mono");
             ui.checkbox(&mut self.config.audio.input_2_mono, "Input 2 mono");
@@ -2845,25 +2850,20 @@ impl ButtApp {
     }
 }
 
-fn string_combo(
+fn device_combo(
     ui: &mut Ui,
     id: &str,
     value: &mut String,
-    options: &[String],
-    empty_label: &str,
+    options: &[audio::DeviceOption],
     width: f32,
 ) {
-    let selected = if value.trim().is_empty() {
-        empty_label.to_string()
-    } else {
-        value.clone()
-    };
+    let selected = audio::device_display_label(value, options);
     ComboBox::from_id_salt(id)
         .selected_text(selected)
         .width(width)
         .show_ui(ui, |ui| {
             for option in options {
-                ui.selectable_value(value, option.clone(), option);
+                ui.selectable_value(value, option.value.clone(), &option.label);
             }
         });
 }
