@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.5-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.6-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -23,23 +23,23 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.5.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.5.dmg) | 11,897,344 bytes (11 MB) | `c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e` |
-| Windows x64 | [BUTTno-0.3.5-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.5-windows-x64.exe) | 27,826,176 bytes (26 MB) | `e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8` |
+| macOS Apple Silicon | [BUTTno-0.3.6.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6.dmg) | 11,909,632 bytes (11 MB) | `a53c51c4dbafd0694f9d720fd6a2c7af81ddd5ee9932d1607a30a499b6b854d8` |
+| Windows x64 | [BUTTno-0.3.6-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6-windows-x64.exe) | 27,879,424 bytes (26 MB) | `5670f3ce40f209e7bf5743164ac9b41445d46cb0bda1c3e9db8380e956fe6f45` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.5.dmg`
-- `dist/BUTTno-0.3.5-windows-x64.exe`
+- `dist/BUTTno-0.3.6.dmg`
+- `dist/BUTTno-0.3.6-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e  BUTTno-0.3.5.dmg
-e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8  BUTTno-0.3.5-windows-x64.exe
+a53c51c4dbafd0694f9d720fd6a2c7af81ddd5ee9932d1607a30a499b6b854d8  BUTTno-0.3.6.dmg
+5670f3ce40f209e7bf5743164ac9b41445d46cb0bda1c3e9db8380e956fe6f45  BUTTno-0.3.6-windows-x64.exe
 ```
 
 macOS:
@@ -51,12 +51,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.5-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.6-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.5 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.6 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -87,21 +87,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.5.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5.dmg",
-      "sha256": "c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e",
-      "size": 11897344
+      "name": "BUTTno-0.3.6.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6/BUTTno-0.3.6.dmg",
+      "sha256": "a53c51c4dbafd0694f9d720fd6a2c7af81ddd5ee9932d1607a30a499b6b854d8",
+      "size": 11909632
     },
     "windows": {
-      "name": "BUTTno-0.3.5-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5-windows-x64.exe",
-      "sha256": "e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8",
-      "size": 27826176
+      "name": "BUTTno-0.3.6-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6/BUTTno-0.3.6-windows-x64.exe",
+      "sha256": "5670f3ce40f209e7bf5743164ac9b41445d46cb0bda1c3e9db8380e956fe6f45",
+      "size": 27879424
     }
   }
 }
@@ -140,7 +140,7 @@ If the input level stays at silence, open **Settings > Audio > Streaming permiss
 
 ### Windows
 
-Enable **Settings > Privacy & security > Microphone > Let desktop apps access your microphone**. The Windows build is a GUI-subsystem x64 executable with the BUTTno icon, version resource, and DPI-awareness manifest embedded. It is not Authenticode signed with a commercial certificate, so Windows SmartScreen may warn on first launch; verify the SHA-256 checksum before running.
+Enable **Settings > Privacy & security > Microphone > Let desktop apps access your microphone**. All CPAL input sample formats are supported (8/16/24/32/64-bit integer and 32/64-bit float), so Realtek and other WASAPI microphones that report 24-bit or 64-bit formats no longer stay at -120 dB. If the meter is still -120 dB, check the selected device: a `[Loopback]` output device is silent when nothing is playing, and the app shows an audio input warning toast when capture fails. The Windows build is a GUI-subsystem x64 executable with the BUTTno icon, version resource, and DPI-awareness manifest embedded. It is not Authenticode signed with a commercial certificate, so Windows SmartScreen may warn on first launch; verify the SHA-256 checksum before running.
 
 ## Implemented
 

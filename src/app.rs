@@ -237,6 +237,7 @@ pub struct ButtApp {
     pub(crate) update_downloaded: Option<PathBuf>,
     update_auto_checked: bool,
     pub(crate) update_check_manual: bool,
+    last_audio_warning: Option<String>,
 }
 
 impl ButtApp {
@@ -401,6 +402,7 @@ impl ButtApp {
             update_downloaded: None,
             update_auto_checked: false,
             update_check_manual: false,
+            last_audio_warning: None,
         };
         app.audio
             .delay
@@ -559,6 +561,22 @@ impl ButtApp {
         self.ensure_control_server();
         self.sync_midi();
         self.show_toast("Changes discarded", false);
+    }
+
+    fn check_audio_warning(&mut self) {
+        let warning = self.audio.warning();
+        if warning == self.last_audio_warning {
+            return;
+        }
+        if let Some(warning) = &warning {
+            let message = format!("Audio input: {warning}");
+            self.set_status(message.clone(), true);
+            self.show_toast(message, true);
+        } else if self.last_audio_warning.is_some() {
+            self.set_status("Audio input is active", false);
+            self.show_toast("Audio input is active", false);
+        }
+        self.last_audio_warning = warning;
     }
 
     pub(crate) fn sync_audio(&mut self) {
@@ -2749,6 +2767,7 @@ impl eframe::App for ButtApp {
         self.configure_style(ctx);
         self.apply_viewport_settings(ctx);
         self.sync_audio();
+        self.check_audio_warning();
         if let Some(path) = self.screenshot_path.clone() {
             let shot = ctx.input(|input| {
                 input.events.iter().find_map(|event| match event {

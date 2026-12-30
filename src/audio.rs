@@ -973,6 +973,16 @@ fn resolve_input_device(
 
 const DISABLED_INPUT: &str = "__disabled__";
 
+fn capture_permission_hint() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "Enable Settings > Privacy & security > Microphone > Let desktop apps access your microphone, then check the selected input device."
+    } else if cfg!(target_os = "macos") {
+        "Check System Settings > Privacy & Security > Microphone, then check the selected input device."
+    } else {
+        "Check your system audio permissions and the selected input device."
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_input(
     host: &cpal::Host,
@@ -992,12 +1002,14 @@ fn build_input(
     if !matched && !name.trim().is_empty() {
         let (_, raw_name) = parse_device_value(name);
         warnings.push(format!(
-            "{label} device '{raw_name}' not found, using default input. Check System Settings > Privacy & Security > Microphone if capture is blocked."
+            "{label} device '{raw_name}' not found, using default input. {}",
+            capture_permission_hint()
         ));
     }
     let Some(device) = device else {
         warnings.push(format!(
-            "{label} unavailable, using silence. Check System Settings > Privacy & Security > Microphone."
+            "{label} unavailable, using silence. {}",
+            capture_permission_hint()
         ));
         return InputRuntime::default();
     };
@@ -1012,7 +1024,7 @@ fn build_input(
             let hint = if is_loopback {
                 "Loopback capture requires macOS 14.6+ with Core Audio taps or Windows WASAPI shared mode."
             } else {
-                "Check System Settings > Privacy & Security > Microphone."
+                capture_permission_hint()
             };
             warnings.push(format!("{label} config failed: {error}. {hint}"));
             return InputRuntime::default();
@@ -1045,7 +1057,7 @@ fn build_input(
                 let hint = if is_loopback {
                     "Loopback capture requires macOS 14.6+ with Core Audio taps or Windows WASAPI shared mode."
                 } else {
-                    "Check System Settings > Privacy & Security > Microphone."
+                    capture_permission_hint()
                 };
                 warnings.push(format!("start {label} stream failed: {error}. {hint}"));
                 None
@@ -1074,10 +1086,15 @@ fn build_typed_stream(
 ) -> Result<Stream> {
     match format {
         SampleFormat::F32 => build_stream_generic::<f32>(device, config, map, buffer),
-        SampleFormat::I16 => build_stream_generic::<i16>(device, config, map, buffer),
-        SampleFormat::I32 => build_stream_generic::<i32>(device, config, map, buffer),
-        SampleFormat::U16 => build_stream_generic::<u16>(device, config, map, buffer),
+        SampleFormat::F64 => build_stream_generic::<f64>(device, config, map, buffer),
         SampleFormat::I8 => build_stream_generic::<i8>(device, config, map, buffer),
+        SampleFormat::U8 => build_stream_generic::<u8>(device, config, map, buffer),
+        SampleFormat::I16 => build_stream_generic::<i16>(device, config, map, buffer),
+        SampleFormat::U16 => build_stream_generic::<u16>(device, config, map, buffer),
+        SampleFormat::I24 => build_stream_generic::<cpal::I24>(device, config, map, buffer),
+        SampleFormat::U24 => build_stream_generic::<cpal::U24>(device, config, map, buffer),
+        SampleFormat::I32 => build_stream_generic::<i32>(device, config, map, buffer),
+        SampleFormat::I64 => build_stream_generic::<i64>(device, config, map, buffer),
         other => Err(anyhow!("unsupported audio sample format {other:?}")),
     }
 }
@@ -1098,7 +1115,7 @@ where
         .build_input_stream(
             *config,
             move |data: &[T], _| {
-                let Ok(mut guard) = buffer.try_lock() else {
+                let Ok(mut guard) = buffer.lock() else {
                     return;
                 };
                 for frame in data.chunks_exact(channels) {

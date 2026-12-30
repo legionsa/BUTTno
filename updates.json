@@ -1,19 +1,19 @@
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.5: corrected release version. Input device list detects all input devices and output devices as [Loopback] capture inputs like BUTT (Windows WASAPI loopback and macOS 14.6+ Core Audio process tap), numbered device labels with Default PCM device, legacy device names preserved, encrypted credentials, generated third-party notices, station enable/disable, shortcuts, toasts, docked Settings footer, off-by-default auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, atomic backups, and Windows x64 build.",
+  "notes": "BUTTno 0.3.6: fixes Windows USB/Realtek microphones showing -120 dB by supporting every CPAL input sample format (8/16/24/32/64-bit integer and 32/64-bit float), avoids dropping capture callbacks, and shows audio input warnings as toasts; includes output loopback detection, encrypted credentials, dependency notices, station enable/disable, shortcuts, toasts, docked Settings footer, opt-in auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.5.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5.dmg",
-      "sha256": "c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e",
-      "size": 11897344
+      "name": "BUTTno-0.3.6.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6/BUTTno-0.3.6.dmg",
+      "sha256": "a53c51c4dbafd0694f9d720fd6a2c7af81ddd5ee9932d1607a30a499b6b854d8",
+      "size": 11909632
     },
     "windows": {
-      "name": "BUTTno-0.3.5-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5-windows-x64.exe",
-      "sha256": "e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8",
-      "size": 27826176
+      "name": "BUTTno-0.3.6-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6/BUTTno-0.3.6-windows-x64.exe",
+      "sha256": "5670f3ce40f209e7bf5743164ac9b41445d46cb0bda1c3e9db8380e956fe6f45",
+      "size": 27879424
     }
   }
 }
