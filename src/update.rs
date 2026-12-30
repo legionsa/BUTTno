@@ -10,7 +10,7 @@ use tokio::io::AsyncWriteExt;
 pub const DEFAULT_MANIFEST_URL: &str =
     "https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json";
 
-pub const VERSION: &str = "0.3.6";
+pub const VERSION: &str = "0.3.6a";
 
 pub fn current_version() -> &'static str {
     VERSION

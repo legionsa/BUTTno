@@ -910,6 +910,19 @@ impl InputSet {
     }
 }
 
+fn default_input_endpoint(host: &cpal::Host) -> Option<cpal::Device> {
+    let default_device = host.default_input_device()?;
+    let default_name = default_device.to_string();
+    if let Ok(devices) = host.input_devices() {
+        for device in devices {
+            if device.to_string() == default_name {
+                return Some(device);
+            }
+        }
+    }
+    Some(default_device)
+}
+
 fn resolve_input_device(
     host: &cpal::Host,
     name: &str,
@@ -922,7 +935,7 @@ fn resolve_input_device(
         || trimmed.eq_ignore_ascii_case("default pcm device (default)")
         || trimmed.eq_ignore_ascii_case("0: default pcm device (default)")
     {
-        return (host.default_input_device(), true, false);
+        return (default_input_endpoint(host), true, false);
     }
     let (kind, raw_name) = parse_device_value(trimmed);
     let find = |devices: Vec<cpal::Device>| -> Option<cpal::Device> {
@@ -953,11 +966,11 @@ fn resolve_input_device(
     match kind {
         Some(false) => match find_input() {
             Some(device) => (Some(device), true, false),
-            None => (host.default_input_device(), false, false),
+            None => (default_input_endpoint(host), false, false),
         },
         Some(true) => match find_output() {
             Some(device) => (Some(device), true, true),
-            None => (host.default_input_device(), false, false),
+            None => (default_input_endpoint(host), false, false),
         },
         None => {
             if let Some(device) = find_input() {
@@ -965,7 +978,7 @@ fn resolve_input_device(
             } else if let Some(device) = find_output() {
                 (Some(device), true, true)
             } else {
-                (host.default_input_device(), false, false)
+                (default_input_endpoint(host), false, false)
             }
         }
     }

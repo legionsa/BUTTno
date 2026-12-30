@@ -1,19 +1,19 @@
 {
-  "version": "0.3.6",
+  "version": "0.3.6a",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.6: fixes Windows USB/Realtek microphones showing -120 dB by supporting every CPAL input sample format (8/16/24/32/64-bit integer and 32/64-bit float), avoids dropping capture callbacks, and shows audio input warnings as toasts; includes output loopback detection, encrypted credentials, dependency notices, station enable/disable, shortcuts, toasts, docked Settings footer, opt-in auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, and Windows x64 build.",
+  "notes": "BUTTno 0.3.6a: opens the concrete default Windows capture endpoint with an asInvoker trustInfo manifest so BUTTno is detected by Windows Settings > Privacy & security > Microphone and requests mic permission like BUTT, keeps all CPAL sample formats, loopback devices, encrypted credentials, notices, shortcuts, toasts, and previous fixes.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6/BUTTno-0.3.6.dmg",
-      "sha256": "a53c51c4dbafd0694f9d720fd6a2c7af81ddd5ee9932d1607a30a499b6b854d8",
-      "size": 11909632
+      "name": "BUTTno-0.3.6a.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6a/BUTTno-0.3.6a.dmg",
+      "sha256": "891a8af18dd091912b196430bfba9e830d1c93f460b9227456a85fc31cbb1689",
+      "size": 11910656
     },
     "windows": {
-      "name": "BUTTno-0.3.6-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6/BUTTno-0.3.6-windows-x64.exe",
-      "sha256": "5670f3ce40f209e7bf5743164ac9b41445d46cb0bda1c3e9db8380e956fe6f45",
-      "size": 27879424
+      "name": "BUTTno-0.3.6a-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6a/BUTTno-0.3.6a-windows-x64.exe",
+      "sha256": "3c7260f91693eb17f11e3f8dd324404d38e48651276e4ce7c71a7aae56ee7fa8",
+      "size": 27880960
     }
   }
 }

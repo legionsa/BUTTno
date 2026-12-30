@@ -1,6 +1,6 @@
 [package]
 name = "buttno"
-version = "0.3.6"
+version = "0.3.6-a"
 edition = "2024"
 
 [dependencies]
