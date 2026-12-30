@@ -1123,8 +1123,53 @@ impl Config {
                 })
             })
             .unwrap_or_default();
+        config.hydrate_secrets(&crate::credential::key_path_for_config(path));
         config.normalize();
         config
+    }
+
+    fn hydrate_secrets(&mut self, key_path: &std::path::Path) {
+        for server in &mut self.servers {
+            crate::credential::decrypt_in_place(
+                &mut server.password,
+                key_path,
+                &format!("server {} password", server.name),
+            );
+            crate::credential::decrypt_in_place(
+                &mut server.bearer_token,
+                key_path,
+                &format!("server {} bearer token", server.name),
+            );
+        }
+        crate::credential::decrypt_in_place(&mut self.network.token, key_path, "network token");
+        crate::credential::decrypt_in_place(
+            &mut self.security.password,
+            key_path,
+            "application password",
+        );
+        crate::credential::decrypt_in_place(
+            &mut self.butt_link.password,
+            key_path,
+            "BUTTno Link password",
+        );
+    }
+
+    fn protect_secrets(&mut self, key_path: &std::path::Path) -> Result<()> {
+        for server in &mut self.servers {
+            server.password = crate::credential::encrypt_secret(&server.password, key_path)
+                .with_context(|| format!("encrypt server {} password", server.name))?;
+            server.bearer_token = crate::credential::encrypt_secret(&server.bearer_token, key_path)
+                .with_context(|| format!("encrypt server {} bearer token", server.name))?;
+        }
+        self.network.token = crate::credential::encrypt_secret(&self.network.token, key_path)
+            .context("encrypt network token")?;
+        self.security.password =
+            crate::credential::encrypt_secret(&self.security.password, key_path)
+                .context("encrypt application password")?;
+        self.butt_link.password =
+            crate::credential::encrypt_secret(&self.butt_link.password, key_path)
+                .context("encrypt BUTTno Link password")?;
+        Ok(())
     }
 
     pub fn load() -> Self {
@@ -1136,7 +1181,9 @@ impl Config {
         let mut config = if path.exists() {
             Self::load_from(&path)
         } else {
-            Self::parse_file(&legacy_path).unwrap_or_default()
+            let mut legacy = Self::parse_file(&legacy_path).unwrap_or_default();
+            legacy.hydrate_secrets(&crate::credential::key_path_for_config(&legacy_path));
+            legacy
         };
         config.normalize();
         config
@@ -1214,7 +1261,12 @@ impl Config {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).context("create config directory")?;
         }
-        let text = serde_json::to_string_pretty(self).context("serialize config")?;
+        let key_path = crate::credential::key_path_for_config(path);
+        let mut sanitized = self.clone();
+        sanitized
+            .protect_secrets(&key_path)
+            .context("protect stored credentials")?;
+        let text = serde_json::to_string_pretty(&sanitized).context("serialize config")?;
         let temp_path = path.with_extension("json.tmp");
         fs::write(&temp_path, text).context("write temporary config")?;
         if path.exists() {
@@ -1410,6 +1462,51 @@ mod tests {
         assert!(!config.recording.auto_start_launch);
         assert!(!config.recording.auto_stop_disconnected);
         assert!(!config.recording.start_on_signal);
+    }
+
+    #[test]
+    fn credentials_are_encrypted_at_rest_and_legacy_values_migrate() {
+        let dir = std::env::temp_dir().join(format!(
+            "buttno-secret-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("config.json");
+        let mut config = Config::default();
+        config.servers[0].password = "super-secret-password".into();
+        config.servers[0].bearer_token = "super-secret-token".into();
+        config.security.password = "app-lock-password".into();
+        config.save_to(&path).expect("save encrypted config");
+        let raw = fs::read_to_string(&path).expect("read raw config");
+        assert!(!raw.contains("super-secret-password"));
+        assert!(!raw.contains("super-secret-token"));
+        assert!(!raw.contains("app-lock-password"));
+        assert!(raw.contains("enc:v1:"));
+        let loaded = Config::load_from(&path);
+        assert_eq!(loaded.servers[0].password, "super-secret-password");
+        assert_eq!(loaded.servers[0].bearer_token, "super-secret-token");
+        assert_eq!(loaded.security.password, "app-lock-password");
+        assert!(dir.join("credentials.key").exists());
+        // Legacy plaintext config is accepted and encrypted on next save.
+        let legacy_path = dir.join("legacy.json");
+        let mut legacy = Config::default();
+        legacy.servers[0].password = "legacy-password".into();
+        let raw_legacy = serde_json::to_string_pretty(&legacy).expect("legacy json");
+        fs::write(&legacy_path, raw_legacy).expect("write legacy");
+        let loaded_legacy = Config::load_from(&legacy_path);
+        assert_eq!(loaded_legacy.servers[0].password, "legacy-password");
+        loaded_legacy.save_to(&legacy_path).expect("migrate save");
+        let raw_migrated = fs::read_to_string(&legacy_path).expect("read migrated");
+        assert!(!raw_migrated.contains("legacy-password"));
+        assert_eq!(
+            Config::load_from(&legacy_path).servers[0].password,
+            "legacy-password"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

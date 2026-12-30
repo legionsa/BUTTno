@@ -5,6 +5,7 @@
 mod app;
 mod audio;
 mod control;
+mod credential;
 mod encoder;
 mod engine;
 mod midi;
@@ -104,7 +105,7 @@ fn main() -> eframe::Result<()> {
             };
             let handle = runtime.handle().clone();
             let result = eframe::run_native(
-                concat!("BUTTno ", env!("CARGO_PKG_VERSION")),
+                "BUTTno 0.3.3a",
                 native_options,
                 Box::new(move |cc| Ok(Box::new(ButtApp::new(cc, handle, options)))),
             );

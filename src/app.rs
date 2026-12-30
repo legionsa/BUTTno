@@ -2839,7 +2839,7 @@ impl ButtApp {
                                 .color(palette.text),
                         );
                         ui.label(
-                            RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
+                            RichText::new(format!("Version {}", crate::update::current_version()))
                                 .size(10.5)
                                 .color(palette.muted),
                         );

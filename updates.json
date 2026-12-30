@@ -1,19 +1,19 @@
 {
-  "version": "0.3.3",
+  "version": "0.3.3a",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.3: station enable/disable checkboxes with Connect All and Disconnect All respecting enabled stations, global Cmd/Ctrl+Shift+C/D/R/S shortcuts with confirmation dialogs and Help documentation, success/failure toast notifications, docked Settings Save and Cancel footer, auto recording opt-in toggle off by default, glassmorphic app icon, 5-minute broadcast delay, Liquidsoap mountpoint guidance, atomic config backups, and Windows x64 build.",
+  "notes": "BUTTno 0.3.3a: credentials are encrypted at rest with ChaCha20-Poly1305 and a 0600 key file, legacy plaintext configs migrate on save, local prefill defaults are disabled in public builds, full third-party notices and license texts are generated from Cargo.lock, plus station enable/disable, Connect All and Disconnect All respecting enabled stations, Cmd/Ctrl+Shift+C/D/R/S shortcuts, confirmation dialogs, toasts, docked Settings footer, off-by-default auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, atomic config backups, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.3.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3.dmg",
-      "sha256": "36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808",
-      "size": 11881984
+      "name": "BUTTno-0.3.3a.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a.dmg",
+      "sha256": "bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314",
+      "size": 11894272
     },
     "windows": {
-      "name": "BUTTno-0.3.3-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3-windows-x64.exe",
-      "sha256": "93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5",
-      "size": 27768320
+      "name": "BUTTno-0.3.3a-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a-windows-x64.exe",
+      "sha256": "e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b",
+      "size": 27811328
     }
   }
 }

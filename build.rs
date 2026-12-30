@@ -29,7 +29,11 @@ fn which(name: &str) -> Option<PathBuf> {
 }
 
 fn emit_prefill_defaults() {
+    println!("cargo:rerun-if-env-changed=BUTTNO_PUBLIC_BUILD");
     println!("cargo:rerun-if-changed=.local/prefill.json");
+    if env::var("BUTTNO_PUBLIC_BUILD").as_deref() == Ok("1") {
+        return;
+    }
     let Ok(text) = fs::read_to_string(".local/prefill.json") else {
         return;
     };
@@ -64,11 +68,19 @@ fn main() {
         return;
     }
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
-    let version = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.2.0".into());
+    let cargo_version = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.3.3-a".into());
+    let version =
+        env::var("BUTTNO_DISPLAY_VERSION").unwrap_or_else(|_| cargo_version.replace("-a", "a"));
     let version_parts: Vec<u16> = version
         .split('.')
         .take(4)
-        .filter_map(|part| part.parse::<u16>().ok())
+        .map(|part| {
+            part.chars()
+                .take_while(|character| character.is_ascii_digit())
+                .collect::<String>()
+                .parse::<u16>()
+                .unwrap_or(0)
+        })
         .collect();
     let file_version = format!(
         "{},{},{},{}",

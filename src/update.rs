@@ -10,8 +10,10 @@ use tokio::io::AsyncWriteExt;
 pub const DEFAULT_MANIFEST_URL: &str =
     "https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json";
 
+pub const VERSION: &str = "0.3.3a";
+
 pub fn current_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+    VERSION
 }
 
 pub fn platform_key() -> &'static str {
@@ -70,7 +72,13 @@ fn parse_version(version: &str) -> Vec<u64> {
         .next()
         .unwrap_or("")
         .split('.')
-        .map(|part| part.parse::<u64>().unwrap_or(0))
+        .map(|part| {
+            part.chars()
+                .take_while(|character| character.is_ascii_digit())
+                .collect::<String>()
+                .parse::<u64>()
+                .unwrap_or(0)
+        })
         .collect()
 }
 
@@ -258,6 +266,9 @@ mod tests {
         assert!(!is_newer("0.2.0", "0.2.0"));
         assert!(!is_newer("0.1.9", "0.2.0"));
         assert!(!is_newer("0.2.0-beta", "0.2.0"));
+        assert!(!is_newer("0.3.3a", "0.3.3a"));
+        assert!(is_newer("0.3.4", "0.3.3a"));
+        assert!(!is_newer("0.3.3", "0.3.3a"));
     }
 
     #[test]

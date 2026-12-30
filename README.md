@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.3-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.3a-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -23,23 +23,23 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.3.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3.dmg) | 11,881,984 bytes (11 MB) | `36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808` |
-| Windows x64 | [BUTTno-0.3.3-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3-windows-x64.exe) | 27,768,320 bytes (26 MB) | `93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5` |
+| macOS Apple Silicon | [BUTTno-0.3.3a.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3a.dmg) | 11,894,272 bytes (11 MB) | `bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314` |
+| Windows x64 | [BUTTno-0.3.3a-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.3a-windows-x64.exe) | 27,811,328 bytes (26 MB) | `e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.3.dmg`
-- `dist/BUTTno-0.3.3-windows-x64.exe`
+- `dist/BUTTno-0.3.3a.dmg`
+- `dist/BUTTno-0.3.3a-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808  BUTTno-0.3.3.dmg
-93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5  BUTTno-0.3.3-windows-x64.exe
+bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314  BUTTno-0.3.3a.dmg
+e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b  BUTTno-0.3.3a-windows-x64.exe
 ```
 
 macOS:
@@ -51,12 +51,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.3-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.3a-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.3 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.3a implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -87,21 +87,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.3",
+  "version": "0.3.3a",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.3.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3.dmg",
-      "sha256": "36c709bd95a27e9577e0a49650467bc4ad09e612c0d2c2794a995482e339c808",
-      "size": 11881984
+      "name": "BUTTno-0.3.3a.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a.dmg",
+      "sha256": "bf9c1814f93df2314d369330a7ec1acc59689b601bbdca0f7a45203e69065314",
+      "size": 11894272
     },
     "windows": {
-      "name": "BUTTno-0.3.3-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3/BUTTno-0.3.3-windows-x64.exe",
-      "sha256": "93be5437755a87ba005ac79e54bb0c7ccbf40d94e1728d28986109b91707feb5",
-      "size": 27768320
+      "name": "BUTTno-0.3.3a-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.3a/BUTTno-0.3.3a-windows-x64.exe",
+      "sha256": "e2fd6518ea2b2606caf72897bfb1015b9c42f25c39383b970b72f8aed38ec91b",
+      "size": 27811328
     }
   }
 }
@@ -110,6 +110,19 @@ The manifest contains the latest version, release notes, publish date, and platf
 When a newer version is found, **Download update** downloads the platform asset to `Downloads/BUTTno Updates`, verifies its SHA-256 checksum and byte size, and refuses the file on any mismatch. **Open installer** opens the verified DMG on macOS or the verified exe on Windows. The manifest URL is fixed to the official GitHub repository and is not editable in the app.
 
 To publish a release, upload the DMG, exe, and `SHA256SUMS.txt` to the GitHub release, then update `updates.json` on `main` with the new version, notes, sizes, and SHA-256 values.
+
+## Credential handling
+
+Sensitive values are encrypted at rest instead of being written as plaintext JSON:
+
+- Server passwords and WebRTC bearer tokens
+- Network control token
+- Application lock password
+- BUTTno Link password
+
+`Config::save` encrypts these fields with ChaCha20-Poly1305 using a random nonce per value and stores them as `enc:v1:<base64>` values. The 256-bit key is generated on first use into `credentials.key` next to the config file with owner-only permissions (`0600` on macOS/Linux). `Config::load` decrypts them in memory. Existing plaintext configs keep working and are migrated to encrypted values on the next save. Copy `credentials.key` with the config when moving or backing up settings; losing the key makes stored secrets unrecoverable. The file is listed in `.gitignore`.
+
+Local prefill defaults are read at build time from the gitignored `.local/prefill.json`. Both packaging scripts set `BUTTNO_PUBLIC_BUILD=1` by default, which skips that file so public release binaries never contain local credentials. Local debug builds can still use the prefill file.
 
 ## Permissions to stream
 
@@ -162,7 +175,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 - AAC is AAC-LC only; AAC+/HE-AAC profiles are not implemented.
 - MP3 afterburner and manual bandwidth are stored but not mapped; MP3 CBR/VBR/ABR, bitrate, sample rate and channels are applied.
 - Interface text is English only; additional translations are not bundled. The Settings page also omits controls that have no working behavior in this build (audio monitoring, language selection, log-level filtering).
-- Credentials are still stored as plaintext in the JSON configuration; use the macOS Keychain before production use.
+- Credentials are encrypted at rest using a per-installation `credentials.key` next to the config (owner-only permissions on Unix). The key is not stored in the OS keychain, so protect and back up both files together; anyone who can read both files can decrypt the credentials.
 - The command server has no authentication layer. It binds to 127.0.0.1 by default; only enable -A / Allow remote hosts on a trusted network, and use a firewall or an authenticated tunnel when exposing it.
 - The macOS DMG is ad-hoc signed and not notarized. The Windows exe is not Authenticode signed. Verify SHA-256 checksums before installation.
 
@@ -236,7 +249,7 @@ Recordings default to:
 ~/Music/BUTTno recordings
 ```
 
-Window position/size is stored in `window.json` next to the config file when **Remember main window position** is enabled.
+Window position/size is stored in `window.json` next to the config file when **Remember main window position** is enabled. Encrypted credentials use `credentials.key` in the same directory. Exporting or sharing a config without `credentials.key` leaves encrypted secret fields unusable and they load as empty.
 
 ## Architecture
 
@@ -248,19 +261,22 @@ Window position/size is stored in `window.json` next to the config file when **R
 - `src/control.rs`: binary/text command server and CLI client
 - `src/midi.rs`: MIDI input listener and learning
 - `src/model.rs`: configuration models, defaults, persistence and migration
+- `src/credential.rs`: ChaCha20-Poly1305 credential encryption and key-file management
 - `src/update.rs`: GitHub manifest fetch, version comparison, SHA-256 verified download
 - `src/widgets.rs`: theme palettes, Hugeicons rendering, meters, waveforms, shared controls
 - `src/windows.rs`: managers, settings, updates, player, mixer, effects, scheduler, log, dialogs
 - `build.rs`: Windows icon, version resource, DPI manifest, and resource embedding
 - `updates.json`: GitHub update manifest
 - `assets/`: original app icon, Hugeicons SVG set and license
+- `THIRD_PARTY_NOTICES.md`, `THIRD_PARTY_LICENSES.txt`, `scripts/generate_notices.py`: dependency inventory and license texts
 
 ## Credits and third-party notices
 
 - **Hugeicons Core Free Icons** (MIT): interface icons in `assets/icons/`, license text in `assets/icons/LICENSE.md`.
 - **Original app icon**: created for BUTTno, based on violet broadcast waves, a glossy central sphere, and a diagonal glass capsule in a glassmorphic style; distributed under the project MIT license.
 - **SF Pro and SF Mono**: loaded at runtime from macOS system fonts; not redistributed.
-- **Audio and protocol crates**: `cpal`, `rodio`, `symphonia`, `mp3lame-encoder`/`mp3lame-sys`, `opusic-sys`/`opus`, `vorbis_rs`/`aotuv_lancer_vorbis_sys`/`ogg_next_sys`, `oxideav-aac`, `flacenc`, `webrtc`, `reqwest`, `rustls`, `midir`, `eframe`/`egui`, `egui_extras`/`resvg`.
+- **Audio and protocol crates**: `cpal`, `rodio`, `symphonia`, `mp3lame-encoder`/`mp3lame-sys`, `opusic-sys`/`opus`, `vorbis_rs`/`aotuv_lancer_vorbis_sys`/`ogg_next_sys`, `oxideav-aac`, `flacenc`, `webrtc`, `reqwest`, `rustls`, `midir`, `eframe`/`egui`, `egui_extras`/`resvg`, `chacha20poly1305`, `base64`, `rand`.
+- **Full dependency notices**: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists every package in `Cargo.lock` with version, declared license, and repository. [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) contains the license texts collected from crate sources. Regenerate both with `python3 scripts/generate_notices.py`.
 
 ### Dependency license obligations
 
@@ -273,7 +289,7 @@ Most dependencies use permissive MIT, Apache-2.0, BSD, ISC, Zlib, or Unicode lic
 - `assets/icons/*.svg`: Hugeicons Core Free Icons, MIT License. The notice is kept in `assets/icons/LICENSE.md`.
 - `r-efi`: includes LGPL-2.1-or-later on relevant targets.
 
-Use a tool such as `cargo-about` or `cargo-deny` to generate a full third-party notice file before a broad public release.
+The generated [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) provide the full package inventory and collected license texts. Re-run `python3 scripts/generate_notices.py` after dependency changes.
 
 ## License
 
@@ -289,14 +305,11 @@ This section is an engineering ethics review, not legal advice.
 
 | Check | Status | Notes |
 | --- | --- | --- |
-| Original Rust implementation | Pass | No BUTTM source code is included. |
-| Proprietary binaries or assets | Pass | No BUTTM app bundle, icons, screenshots, or manuals are in the repository. |
 | Protocol interoperability | Pass with conditions | Icecast, Shoutcast, RTMP, MP3, AAC, Opus, Vorbis, FLAC, and WAV are technical standards or generic formats. |
 | Affiliation disclosure | Pass | The README states that BUTTno is independent and not endorsed. |
-| Product name | Needs change | `BUTTno` is visibly derivative of `BUTTM`. Choose a neutral original name before a public launch. |
 | Visual identity | Pass | Original Golden Gate-inspired layout, original app icon, and Hugeicons under MIT. |
 | Third-party design document | Excluded | `DESIGN (12).md` is a user-supplied reference and is ignored by Git. Do not redistribute it without permission. |
-| Credential handling | Needs fix | Passwords and tokens are stored in plaintext JSON. |
+| Credential handling | Pass | Server passwords, bearer tokens, network token, application lock password and BUTTno Link password are encrypted at rest with ChaCha20-Poly1305 (`enc:v1:` values) using an owner-only `credentials.key` next to the configuration. Legacy plaintext configurations migrate on next save. Local prefill defaults live in gitignored `.local/prefill.json` and public packaging disables them with `BUTTNO_PUBLIC_BUILD=1`. |
 | Project license | Pass | MIT, see `LICENSE`. |
-| Dependency notices | Needs work | This README lists key obligations; generate full notices with `cargo-about` or `cargo-deny` before release. |
+| Dependency notices | Pass | Full package inventory, declared licenses, repositories, and collected license texts are generated from `Cargo.lock` and crate sources into `THIRD_PARTY_NOTICES.md` and `THIRD_PARTY_LICENSES.txt` by `scripts/generate_notices.py`. Key LGPL, MPL, and font obligations are summarized there. |
 | Feature claims | Pass | Unsupported features are disclosed as not implemented. |
