@@ -1,19 +1,19 @@
 {
-  "version": "0.3.4",
+  "version": "0.3.5",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.4: input device list now detects output devices as [Loopback] capture inputs like BUTT (Windows WASAPI loopback and macOS 14.6+ Core Audio process tap), numbered device labels with Default PCM device, legacy device names preserved, encrypted credentials, generated third-party notices, station enable/disable, shortcuts, toasts, docked Settings footer, off-by-default auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, atomic backups, and Windows x64 build.",
+  "notes": "BUTTno 0.3.5: corrected release version. Input device list detects all input devices and output devices as [Loopback] capture inputs like BUTT (Windows WASAPI loopback and macOS 14.6+ Core Audio process tap), numbered device labels with Default PCM device, legacy device names preserved, encrypted credentials, generated third-party notices, station enable/disable, shortcuts, toasts, docked Settings footer, off-by-default auto recording, glassmorphic icon, 5-minute delay, Liquidsoap guidance, atomic backups, and Windows x64 build.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.4.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4.dmg",
-      "sha256": "e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab",
+      "name": "BUTTno-0.3.5.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5.dmg",
+      "sha256": "c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e",
       "size": 11897344
     },
     "windows": {
-      "name": "BUTTno-0.3.4-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4-windows-x64.exe",
-      "sha256": "7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f",
-      "size": 27825664
+      "name": "BUTTno-0.3.5-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5-windows-x64.exe",
+      "sha256": "e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8",
+      "size": 27826176
     }
   }
 }

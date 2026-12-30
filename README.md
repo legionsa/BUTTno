@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.4-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.5-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -23,23 +23,23 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.4.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.4.dmg) | 11,897,344 bytes (11 MB) | `e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab` |
-| Windows x64 | [BUTTno-0.3.4-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.4-windows-x64.exe) | 27,825,664 bytes (26 MB) | `7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f` |
+| macOS Apple Silicon | [BUTTno-0.3.5.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.5.dmg) | 11,897,344 bytes (11 MB) | `c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e` |
+| Windows x64 | [BUTTno-0.3.5-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.5-windows-x64.exe) | 27,826,176 bytes (26 MB) | `e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.4.dmg`
-- `dist/BUTTno-0.3.4-windows-x64.exe`
+- `dist/BUTTno-0.3.5.dmg`
+- `dist/BUTTno-0.3.5-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab  BUTTno-0.3.4.dmg
-7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f  BUTTno-0.3.4-windows-x64.exe
+c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e  BUTTno-0.3.5.dmg
+e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8  BUTTno-0.3.5-windows-x64.exe
 ```
 
 macOS:
@@ -51,12 +51,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.4-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.5-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.4 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.5 implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -87,21 +87,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.4",
+  "version": "0.3.5",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.4.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4.dmg",
-      "sha256": "e79409f2b5bb94daacb453b6bbe3ad848be1e326f81768f5c646246d70f1ccab",
+      "name": "BUTTno-0.3.5.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5.dmg",
+      "sha256": "c2982c349604d25b5f88467bf4528932cf98e17e6ee419891e47dbb0d2689e0e",
       "size": 11897344
     },
     "windows": {
-      "name": "BUTTno-0.3.4-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.4/BUTTno-0.3.4-windows-x64.exe",
-      "sha256": "7936fedc7dbed3d32fc8af56a5f53512f5d40f6de767a28e7ec995817d2d252f",
-      "size": 27825664
+      "name": "BUTTno-0.3.5-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.5/BUTTno-0.3.5-windows-x64.exe",
+      "sha256": "e08ff19c63a94036a116364f8171c945426a6fcced450565ad767b35603a45c8",
+      "size": 27826176
     }
   }
 }
