@@ -1,19 +1,19 @@
 {
   "version": "0.3.6f",
   "pub_date": "2026-12-31",
-  "notes": "BUTTno 0.3.6f: Fixed the Windows microphone permission dialog Not now button so it actually closes and stays closed for the session (the blocked/capture-failed check no longer reopens the popup every frame). Adds SignPath Foundation Windows signing workflow and artifact configuration, code signing policy, privacy policy, and macOS Developer ID/notarization support. Includes 0.3.6d BUTTno/BUTT side-by-side differentiation (control port 1257) and 0.3.6c Windows microphone permission diagnostics plus all prior features.",
+  "notes": "BUTTno 0.3.6f: Windows microphone permission popup now shows on first launch on all Windows release builds (24H2/25H2 do not provide native per-app desktop prompts), probes the default microphone so Windows lists BUTTno under Let desktop apps access your microphone, shows probe/status details, and the Not now button closes the popup for the session. Adds SignPath Foundation Windows signing workflow/artifact configuration, code signing policy, privacy policy, and macOS Developer ID/notarization support. Includes BUTTno/BUTT side-by-side differentiation (control port 1257) and Windows microphone diagnostics from 0.3.6c-d.",
   "platforms": {
     "macos": {
       "name": "BUTTno-0.3.6f.dmg",
       "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f.dmg",
-      "sha256": "e6d0022f9919d89d417d59a4fc78c4313a2e985e126743ad005cb65e1075d5eb",
-      "size": 11912192
+      "sha256": "45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883",
+      "size": 11913728
     },
     "windows": {
       "name": "BUTTno-0.3.6f-windows-x64.exe",
       "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f-windows-x64.exe",
-      "sha256": "e7b6bd1484d0525211fb49eec63210c64dd7934b982f7440f195563f218d0073",
-      "size": 27902976
+      "sha256": "afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08",
+      "size": 27920384
     }
   }
 }

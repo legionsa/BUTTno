@@ -39,8 +39,8 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.6f.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6f.dmg) | 11,912,192 bytes (12 MB) | `e6d0022f9919d89d417d59a4fc78c4313a2e985e126743ad005cb65e1075d5eb` |
-| Windows x64 | [BUTTno-0.3.6f-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6f-windows-x64.exe) | 27,902,976 bytes (28 MB) | `e7b6bd1484d0525211fb49eec63210c64dd7934b982f7440f195563f218d0073` |
+| macOS Apple Silicon | [BUTTno-0.3.6f.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6f.dmg) | 11,913,728 bytes (12 MB) | `45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883` |
+| Windows x64 | [BUTTno-0.3.6f-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6f-windows-x64.exe) | 27,920,384 bytes (28 MB) | `afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
@@ -54,8 +54,8 @@ Local build artifacts are also written to [`dist/`](dist/):
 ### Verify SHA-256
 
 ```text
-e6d0022f9919d89d417d59a4fc78c4313a2e985e126743ad005cb65e1075d5eb  BUTTno-0.3.6f.dmg
-e7b6bd1484d0525211fb49eec63210c64dd7934b982f7440f195563f218d0073  BUTTno-0.3.6f-windows-x64.exe
+45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883  BUTTno-0.3.6f.dmg
+afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08  BUTTno-0.3.6f-windows-x64.exe
 ```
 
 macOS:
@@ -123,14 +123,14 @@ The manifest contains the latest version, release notes, publish date, and platf
     "macos": {
       "name": "BUTTno-0.3.6f.dmg",
       "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f.dmg",
-      "sha256": "e6d0022f9919d89d417d59a4fc78c4313a2e985e126743ad005cb65e1075d5eb",
-      "size": 11912192
+      "sha256": "45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883",
+      "size": 11913728
     },
     "windows": {
       "name": "BUTTno-0.3.6f-windows-x64.exe",
       "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f-windows-x64.exe",
-      "sha256": "e7b6bd1484d0525211fb49eec63210c64dd7934b982f7440f195563f218d0073",
-      "size": 27902976
+      "sha256": "afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08",
+      "size": 27920384
     }
   }
 }
