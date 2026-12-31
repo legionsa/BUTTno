@@ -912,11 +912,12 @@ fn spawn_mic_probe(status: Arc<Mutex<Option<String>>>) {
         if let Ok(mut guard) = status.lock() {
             *guard = Some("probing Windows default microphone...".into());
         }
+        let thread_status = status.clone();
         let spawned = thread::Builder::new()
             .name("buttno-mic-probe".into())
             .spawn(move || {
                 let result = probe_default_microphone();
-                if let Ok(mut guard) = status.lock() {
+                if let Ok(mut guard) = thread_status.lock() {
                     *guard = Some(result);
                 }
             });
