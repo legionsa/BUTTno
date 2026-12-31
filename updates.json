@@ -1,18 +1,18 @@
 {
-  "version": "0.3.6d",
+  "version": "0.3.6e",
   "pub_date": "2026-12-31",
-  "notes": "BUTTno 0.3.6d: Differentiated from BUTT for side-by-side installs: unique default control port 1257 (BUTT uses 1256), explicit port-conflict hint if 1256 is chosen, clearer network settings text, and README side-by-side identity table covering bundle ID, Windows AppUserModelID, config, recordings, microphone permission, MIDI client and control port. Includes all 0.3.6c Windows microphone permission prompting and diagnostics plus BUTT 1.47 features and prior fixes.",
+  "notes": "BUTTno 0.3.6e: Fixed the Windows microphone permission dialog Not now button so it actually closes and stays closed for the session (the blocked/capture-failed check no longer reopens the popup every frame). Adds SignPath Foundation Windows signing workflow and artifact configuration, code signing policy, privacy policy, and macOS Developer ID/notarization support. Includes 0.3.6d BUTTno/BUTT side-by-side differentiation (control port 1257) and 0.3.6c Windows microphone permission diagnostics plus all prior features.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6d.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6d/BUTTno-0.3.6d.dmg",
-      "sha256": "b99d6e36516bd1156602ad88a1143e4d4c2c3d4b13fe8ee7422b96c815ef2f46",
+      "name": "BUTTno-0.3.6e.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6e/BUTTno-0.3.6e.dmg",
+      "sha256": "e6d0022f9919d89d417d59a4fc78c4313a2e985e126743ad005cb65e1075d5eb",
       "size": 11912192
     },
     "windows": {
-      "name": "BUTTno-0.3.6d-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6d/BUTTno-0.3.6d-windows-x64.exe",
-      "sha256": "5a0ac692203bf38f59c860f291e5358f1301dbd368491f27824820dde49c80e8",
+      "name": "BUTTno-0.3.6e-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6e/BUTTno-0.3.6e-windows-x64.exe",
+      "sha256": "e7b6bd1484d0525211fb49eec63210c64dd7934b982f7440f195563f218d0073",
       "size": 27902976
     }
   }

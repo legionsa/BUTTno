@@ -618,17 +618,15 @@ impl ButtApp {
 
     #[cfg(target_os = "windows")]
     fn check_windows_microphone_permission(&mut self) {
-        let status = windows_microphone_status();
-        self.windows_mic_status = status.summary();
-        let supports_system_prompt = status.build.unwrap_or(0) >= 26_100;
-        let capture_failed = self.audio.warning().is_some();
-        let should_prompt = status.blocked
-            || capture_failed
-            || (!supports_system_prompt && !self.config.misc.windows_microphone_prompted);
-        if self.mic_permission_checked && !status.blocked && !capture_failed {
+        if self.mic_permission_checked {
             return;
         }
+        let status = windows_microphone_status();
+        self.windows_mic_status = status.summary();
         self.mic_permission_checked = true;
+        let supports_system_prompt = status.build.unwrap_or(0) >= 26_100;
+        let should_prompt = status.blocked
+            || (!supports_system_prompt && !self.config.misc.windows_microphone_prompted);
         if should_prompt {
             self.show_microphone_prompt = true;
             self.config.misc.windows_microphone_prompted = true;

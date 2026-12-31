@@ -272,6 +272,7 @@ impl ButtApp {
                 self.show_toast("Retrying microphone capture", false);
             } else if close {
                 self.show_microphone_prompt = false;
+                self.config.misc.windows_microphone_prompted = true;
             }
         }
         if self.show_confirm_quit {

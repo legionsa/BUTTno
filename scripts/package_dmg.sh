@@ -53,7 +53,23 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 PLIST
 
 if command -v codesign >/dev/null 2>&1; then
-  codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+  if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
+    codesign --force --options runtime --timestamp --sign "$MACOS_SIGN_IDENTITY" "$APP_DIR/Contents/MacOS/buttno"
+    codesign --force --options runtime --timestamp --sign "$MACOS_SIGN_IDENTITY" "$APP_DIR"
+    codesign --verify --deep --strict --verbose=2 "$APP_DIR"
+  else
+    codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+    codesign --verify --deep --strict "$APP_DIR" >/dev/null 2>&1 || true
+  fi
+fi
+
+if [ -n "${MACOS_SIGN_IDENTITY:-}" ] && [ -n "${MACOS_NOTARY_PROFILE:-}" ]; then
+  NOTARY_ZIP="$(mktemp -t buttno-notary).zip"
+  rm -f "$NOTARY_ZIP"
+  ditto -c -k --keepParent "$APP_DIR" "$NOTARY_ZIP"
+  xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "$MACOS_NOTARY_PROFILE" --wait
+  rm -f "$NOTARY_ZIP"
+  xcrun stapler staple "$APP_DIR"
 fi
 
 mkdir -p "$STAGING"

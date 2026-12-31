@@ -1,0 +1,138 @@
+name: Build and sign Windows executable
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows-signing:
+    name: Build Windows x64 (SignPath Foundation)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Ensure LLVM resource tools
+        shell: pwsh
+        run: |
+          $llvm = Join-Path $env:ProgramFiles "LLVM\bin"
+          if (Test-Path $llvm) {
+            $llvm | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:Path = "$llvm;$env:Path"
+          }
+          if (-not (Get-Command llvm-rc -ErrorAction SilentlyContinue)) {
+            choco install llvm --no-progress -y
+            $llvm | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:Path = "$llvm;$env:Path"
+          }
+          if (-not (Get-Command llvm-rc -ErrorAction SilentlyContinue)) {
+            throw "llvm-rc is required by build.rs"
+          }
+          if (-not (Get-Command llvm-cvtres -ErrorAction SilentlyContinue)) {
+            throw "llvm-cvtres is required by build.rs"
+          }
+
+      - name: Resolve version and build settings
+        shell: pwsh
+        run: |
+          $toml = Get-Content Cargo.toml -Raw
+          $version = [regex]::Match($toml, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+          if (-not $version) { throw "Could not read version from Cargo.toml" }
+          $display = $version.Replace('-', '')
+          "DISPLAY_VERSION=$display" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "BUTTNO_PUBLIC_BUILD=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "BUTTNO_DISPLAY_VERSION=$display" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building BUTTno $display"
+
+      - name: Build release
+        shell: pwsh
+        run: cargo build --release --locked
+
+      - name: Stage artifact for SignPath
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging | Out-Null
+          Copy-Item target\release\buttno.exe staging\BUTTno-windows-x64.exe
+          Get-Item staging\BUTTno-windows-x64.exe | Select-Object Name, Length
+
+      - name: Upload unsigned artifact for SignPath
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-x64
+          path: staging/BUTTno-windows-x64.exe
+          archive: false
+          if-no-files-found: error
+
+      - name: Submit SignPath signing request
+        id: signpath
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'buttno' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG || 'windows-exe' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+          skip-decompress: true
+          parameters: |
+            version: "${{ env.DISPLAY_VERSION }}"
+
+      - name: Verify signed executable
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem -Path signed -Recurse -Filter "BUTTno-windows-x64.exe" | Select-Object -First 1
+          if (-not $file) {
+            $file = Get-ChildItem -Path signed -Recurse -Filter "*.exe" | Select-Object -First 1
+          }
+          if (-not $file) { throw "SignPath did not return a signed executable" }
+          $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+          Write-Host "Signature status: $($sig.Status)"
+          Write-Host "Signer: $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne "Valid") {
+            throw "Signed executable has invalid signature: $($sig.Status)"
+          }
+          $out = "staging/BUTTno-$env:DISPLAY_VERSION-windows-x64.exe"
+          Copy-Item $file.FullName $out
+          $hash = (Get-FileHash -Algorithm SHA256 $out).Hash.ToLower()
+          "$hash  BUTTno-$env:DISPLAY_VERSION-windows-x64.exe" | Out-File -FilePath staging/SHA256SUMS-windows.txt -Encoding ascii
+          Get-Content staging/SHA256SUMS-windows.txt
+
+      - name: Upload signed executable
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-windows-x64
+          path: |
+            staging/BUTTno-${{ env.DISPLAY_VERSION }}-windows-x64.exe
+            staging/SHA256SUMS-windows.txt
+          if-no-files-found: error
+
+      - name: Upload unsigned test artifact
+        if: vars.SIGNPATH_ORGANIZATION_ID == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-x64-test
+          path: staging/BUTTno-windows-x64.exe
+          if-no-files-found: error
