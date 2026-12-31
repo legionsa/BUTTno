@@ -1,19 +1,19 @@
 {
-  "version": "0.3.6b",
+  "version": "0.3.6c",
   "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.6b: Windows microphone permission dialog with Open Microphone settings (ms-settings:privacy-microphone) and Retry microphone, registry microphone consent detection, explicit AppUserModelID, concrete default capture endpoint and trustInfo manifest, all CPAL sample formats, loopback inputs, encrypted credentials, third-party notices, shortcuts, toasts, opt-in auto recording, delay, and Windows x64 build.",
+  "notes": "BUTTno 0.3.6c: Windows microphone permission prompt now opens on first launch on Windows 10/older Windows 11 builds even when Windows has no per-app prompt, with detailed build/consent/policy detection (Microphone, NonPackaged desktop apps, per-exe consent, LetAppsAccessMicrophone and ForceDenyUnsigned policies), status shown in the prompt and Settings > Audio, Open Microphone settings and Retry microphone actions, plus all previous Windows capture, loopback, encryption, and desktop features.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6b.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6b/BUTTno-0.3.6b.dmg",
-      "sha256": "548cbd0733559011f7d1eb18656b83ac14d8c89597775821fe941850d7ee4cc7",
-      "size": 11905024
+      "name": "BUTTno-0.3.6c.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c.dmg",
+      "sha256": "d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f",
+      "size": 11907584
     },
     "windows": {
-      "name": "BUTTno-0.3.6b-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6b/BUTTno-0.3.6b-windows-x64.exe",
-      "sha256": "39dad20c4f6a44b1699a3868fb473b53476e4b0222335f7ef7ef1af0686b40c4",
-      "size": 27894272
+      "name": "BUTTno-0.3.6c-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c-windows-x64.exe",
+      "sha256": "1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191",
+      "size": 27902464
     }
   }
 }

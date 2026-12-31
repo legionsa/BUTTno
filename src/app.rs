@@ -241,6 +241,8 @@ pub struct ButtApp {
     pub(crate) show_microphone_prompt: bool,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     mic_permission_checked: bool,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub(crate) windows_mic_status: String,
 }
 
 impl ButtApp {
@@ -408,6 +410,7 @@ impl ButtApp {
             last_audio_warning: None,
             show_microphone_prompt: false,
             mic_permission_checked: false,
+            windows_mic_status: String::new(),
         };
         app.audio
             .delay
@@ -615,16 +618,52 @@ impl ButtApp {
 
     #[cfg(target_os = "windows")]
     fn check_windows_microphone_permission(&mut self) {
-        if self.mic_permission_checked {
+        let status = windows_microphone_status();
+        self.windows_mic_status = status.summary();
+        let supports_system_prompt = status.build.unwrap_or(0) >= 26_100;
+        let capture_failed = self.audio.warning().is_some();
+        let should_prompt = status.blocked
+            || capture_failed
+            || (!supports_system_prompt && !self.config.misc.windows_microphone_prompted);
+        if self.mic_permission_checked && !status.blocked && !capture_failed {
             return;
         }
         self.mic_permission_checked = true;
-        if windows_microphone_privacy_state() == Some(false) {
+        if should_prompt {
             self.show_microphone_prompt = true;
-            self.set_status(
-                "Microphone access is blocked in Windows Privacy settings",
-                true,
-            );
+            self.config.misc.windows_microphone_prompted = true;
+            if status.blocked {
+                self.set_status(
+                    format!(
+                        "Microphone blocked: {}",
+                        status
+                            .blocked_reason
+                            .unwrap_or_else(|| "Windows privacy settings".into())
+                    ),
+                    true,
+                );
+            }
+        }
+    }
+
+    pub(crate) fn refresh_windows_microphone_status(&mut self) {
+        #[cfg(target_os = "windows")]
+        {
+            let status = windows_microphone_status();
+            self.windows_mic_status = status.summary();
+            if status.blocked {
+                self.show_toast(
+                    format!(
+                        "Microphone blocked: {}",
+                        status
+                            .blocked_reason
+                            .unwrap_or_else(|| "Windows privacy settings".into())
+                    ),
+                    true,
+                );
+            } else {
+                self.show_toast("Microphone permission is allowed in Windows", false);
+            }
         }
     }
 
@@ -3919,14 +3958,61 @@ fn format_bytes(bytes: u64) -> String {
 }
 
 #[cfg(target_os = "windows")]
-fn windows_reg_string(subkey: &str, value: &str) -> Option<String> {
-    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+struct WindowsMicStatus {
+    build: Option<u32>,
+    user_consent: Option<String>,
+    desktop_consent: Option<String>,
+    app_consent: Option<String>,
+    policy_user: Option<u32>,
+    policy_deny_unsigned: Option<u32>,
+    blocked: bool,
+    blocked_reason: Option<String>,
+}
+
+#[cfg(target_os = "windows")]
+impl WindowsMicStatus {
+    fn summary(&self) -> String {
+        let mut parts = Vec::new();
+        if let Some(build) = self.build {
+            parts.push(format!("Windows build {build}"));
+        }
+        if let Some(reason) = &self.blocked_reason {
+            parts.push(format!("blocked: {reason}"));
+        } else {
+            parts.push("not blocked".into());
+        }
+        if let Some(value) = &self.user_consent {
+            parts.push(format!("Microphone={value}"));
+        }
+        if let Some(value) = &self.desktop_consent {
+            parts.push(format!("Desktop apps={value}"));
+        }
+        if let Some(value) = &self.app_consent {
+            parts.push(format!("BUTTno={value}"));
+        }
+        if let Some(value) = self.policy_user {
+            parts.push(format!("Policy={value}"));
+        }
+        if let Some(value) = self.policy_deny_unsigned {
+            parts.push(format!("DenyUnsigned={value}"));
+        }
+        parts.join(", ")
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn windows_reg_string(
+    root: windows_sys::Win32::System::Registry::HKEY,
+    subkey: &str,
+    value: &str,
+) -> Option<String> {
+    use windows_sys::Win32::System::Registry::{RRF_RT_REG_SZ, RegGetValueW};
     let subkey: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
     let value: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
     let mut size = 0_u32;
     let status = unsafe {
         RegGetValueW(
-            HKEY_CURRENT_USER,
+            root,
             subkey.as_ptr(),
             value.as_ptr(),
             RRF_RT_REG_SZ,
@@ -3941,7 +4027,7 @@ fn windows_reg_string(subkey: &str, value: &str) -> Option<String> {
     let mut buffer = vec![0_u16; (size as usize / 2) + 1];
     let status = unsafe {
         RegGetValueW(
-            HKEY_CURRENT_USER,
+            root,
             subkey.as_ptr(),
             value.as_ptr(),
             RRF_RT_REG_SZ,
@@ -3958,17 +4044,103 @@ fn windows_reg_string(subkey: &str, value: &str) -> Option<String> {
 }
 
 #[cfg(target_os = "windows")]
-fn windows_microphone_privacy_state() -> Option<bool> {
+fn windows_reg_dword(
+    root: windows_sys::Win32::System::Registry::HKEY,
+    subkey: &str,
+    value: &str,
+) -> Option<u32> {
+    use windows_sys::Win32::System::Registry::{RRF_RT_REG_DWORD, RegGetValueW};
+    let subkey: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let value: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut data = 0_u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let status = unsafe {
+        RegGetValueW(
+            root,
+            subkey.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&mut data as *mut u32).cast(),
+            &mut size,
+        )
+    };
+    if status == 0 { Some(data) } else { None }
+}
+
+#[cfg(target_os = "windows")]
+fn windows_microphone_status() -> WindowsMicStatus {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    let build = windows_reg_string(
+        HKEY_LOCAL_MACHINE,
+        "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
+        "CurrentBuildNumber",
+    )
+    .and_then(|value| value.trim().parse::<u32>().ok());
     let base = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone";
-    for key in [format!("{base}\\NonPackaged"), base.to_string()] {
-        if let Some(value) = windows_reg_string(&key, "Value") {
-            if value.eq_ignore_ascii_case("Deny") {
-                return Some(false);
-            }
-            if value.eq_ignore_ascii_case("Allow") {
-                return Some(true);
-            }
-        }
+    let user_consent = windows_reg_string(HKEY_CURRENT_USER, base, "Value");
+    let desktop_consent =
+        windows_reg_string(HKEY_CURRENT_USER, &format!("{base}\\NonPackaged"), "Value");
+    let encoded_exe = std::env::current_exe()
+        .ok()
+        .map(|path| path.to_string_lossy().replace('\\', "#"))
+        .unwrap_or_default();
+    let app_consent = if encoded_exe.is_empty() {
+        None
+    } else {
+        windows_reg_string(
+            HKEY_CURRENT_USER,
+            &format!("{base}\\NonPackaged\\{encoded_exe}"),
+            "Value",
+        )
+    };
+    let policy_path = "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy";
+    let policy_user = windows_reg_dword(HKEY_LOCAL_MACHINE, policy_path, "LetAppsAccessMicrophone")
+        .or_else(|| windows_reg_dword(HKEY_CURRENT_USER, policy_path, "LetAppsAccessMicrophone"));
+    let policy_deny_unsigned = windows_reg_dword(
+        HKEY_LOCAL_MACHINE,
+        policy_path,
+        "LetAppsAccessMicrophone_ForceDenyUnsigned",
+    )
+    .or_else(|| {
+        windows_reg_dword(
+            HKEY_CURRENT_USER,
+            policy_path,
+            "LetAppsAccessMicrophone_ForceDenyUnsigned",
+        )
+    });
+    let mut blocked_reason = None;
+    if policy_user == Some(2) {
+        blocked_reason = Some("group policy LetAppsAccessMicrophone is set to deny".into());
+    } else if policy_deny_unsigned == Some(1) {
+        blocked_reason = Some("group policy denies microphone access to unsigned apps".into());
+    } else if app_consent
+        .as_deref()
+        .is_some_and(|value| value.eq_ignore_ascii_case("Deny"))
+    {
+        blocked_reason = Some("BUTTno is denied in Windows microphone settings".into());
+    } else if desktop_consent
+        .as_deref()
+        .is_some_and(|value| value.eq_ignore_ascii_case("Deny"))
+    {
+        blocked_reason = Some("Let desktop apps access your microphone is off".into());
+    } else if user_consent
+        .as_deref()
+        .is_some_and(|value| value.eq_ignore_ascii_case("Deny"))
+        && !desktop_consent
+            .as_deref()
+            .is_some_and(|value| value.eq_ignore_ascii_case("Allow"))
+    {
+        blocked_reason = Some("Microphone access is off in Windows privacy settings".into());
     }
-    None
+    WindowsMicStatus {
+        build,
+        user_consent,
+        desktop_consent,
+        app_consent,
+        policy_user,
+        policy_deny_unsigned,
+        blocked: blocked_reason.is_some(),
+        blocked_reason,
+    }
 }

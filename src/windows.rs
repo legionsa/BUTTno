@@ -219,8 +219,21 @@ impl ButtApp {
                             .strong(),
                     );
                     ui.label(
-                        "Windows blocks microphone capture for desktop apps until access is allowed. Open Windows Settings > Privacy & security > Microphone, turn on Let desktop apps access your microphone (and allow BUTTno if it is listed), then return and retry.",
+                        "Windows 10 and older Windows 11 builds do not show a per-app microphone prompt, so BUTTno asks here first. Open Windows Settings > Privacy & security > Microphone, turn on Let desktop apps access your microphone (and allow BUTTno if it is listed), then return and retry. Windows 11 24H2+ also shows the system prompt when capture starts.",
                     );
+                    if !self.windows_mic_status.is_empty() {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(format!(
+                                    "Detected: {}",
+                                    self.windows_mic_status
+                                ))
+                                .size(11.0)
+                                .color(self.palette.muted),
+                            )
+                            .wrap(),
+                        );
+                    }
                     ui.horizontal(|ui| {
                         if button_with_icon(
                             ui,
@@ -254,6 +267,7 @@ impl ButtApp {
                 self.show_microphone_prompt = false;
             } else if retry {
                 self.audio.restart_capture();
+                self.refresh_windows_microphone_status();
                 self.show_microphone_prompt = false;
                 self.show_toast("Retrying microphone capture", false);
             } else if close {
@@ -648,6 +662,19 @@ impl ButtApp {
                     .size(11.0)
                     .color(palette.muted),
             );
+            if !self.windows_mic_status.is_empty() {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(format!(
+                            "Windows microphone status: {}",
+                            self.windows_mic_status
+                        ))
+                        .size(11.0)
+                        .color(palette.muted),
+                    )
+                    .wrap(),
+                );
+            }
         }
     }
 

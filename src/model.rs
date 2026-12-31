@@ -727,6 +727,7 @@ pub struct MiscSettings {
     pub cycle_display_5s: bool,
     pub disable_gain_control: bool,
     pub always_show_vu_tabs: bool,
+    pub windows_microphone_prompted: bool,
 }
 
 impl Default for MiscSettings {
@@ -748,6 +749,7 @@ impl Default for MiscSettings {
             cycle_display_5s: false,
             disable_gain_control: false,
             always_show_vu_tabs: true,
+            windows_microphone_prompted: false,
         }
     }
 }

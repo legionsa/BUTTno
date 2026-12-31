@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.6b-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.6c-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -23,23 +23,23 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.6b.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6b.dmg) | 11,905,024 bytes (11 MB) | `548cbd0733559011f7d1eb18656b83ac14d8c89597775821fe941850d7ee4cc7` |
-| Windows x64 | [BUTTno-0.3.6b-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6b-windows-x64.exe) | 27,894,272 bytes (26 MB) | `39dad20c4f6a44b1699a3868fb473b53476e4b0222335f7ef7ef1af0686b40c4` |
+| macOS Apple Silicon | [BUTTno-0.3.6c.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6c.dmg) | 11,907,584 bytes (11 MB) | `d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f` |
+| Windows x64 | [BUTTno-0.3.6c-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6c-windows-x64.exe) | 27,902,464 bytes (26 MB) | `1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.6b.dmg`
-- `dist/BUTTno-0.3.6b-windows-x64.exe`
+- `dist/BUTTno-0.3.6c.dmg`
+- `dist/BUTTno-0.3.6c-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-548cbd0733559011f7d1eb18656b83ac14d8c89597775821fe941850d7ee4cc7  BUTTno-0.3.6b.dmg
-39dad20c4f6a44b1699a3868fb473b53476e4b0222335f7ef7ef1af0686b40c4  BUTTno-0.3.6b-windows-x64.exe
+d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f  BUTTno-0.3.6c.dmg
+1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191  BUTTno-0.3.6c-windows-x64.exe
 ```
 
 macOS:
@@ -51,12 +51,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.6b-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.6c-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.6b implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.6c implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -87,21 +87,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.6b",
+  "version": "0.3.6c",
   "pub_date": "2026-12-29",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6b.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6b/BUTTno-0.3.6b.dmg",
-      "sha256": "548cbd0733559011f7d1eb18656b83ac14d8c89597775821fe941850d7ee4cc7",
-      "size": 11905024
+      "name": "BUTTno-0.3.6c.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c.dmg",
+      "sha256": "d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f",
+      "size": 11907584
     },
     "windows": {
-      "name": "BUTTno-0.3.6b-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6b/BUTTno-0.3.6b-windows-x64.exe",
-      "sha256": "39dad20c4f6a44b1699a3868fb473b53476e4b0222335f7ef7ef1af0686b40c4",
-      "size": 27894272
+      "name": "BUTTno-0.3.6c-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c-windows-x64.exe",
+      "sha256": "1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191",
+      "size": 27902464
     }
   }
 }
@@ -140,7 +140,7 @@ If the input level stays at silence, open **Settings > Audio > Streaming permiss
 
 ### Windows
 
-Enable **Settings > Privacy & security > Microphone > Let desktop apps access your microphone**. All CPAL input sample formats are supported (8/16/24/32/64-bit integer and 32/64-bit float), so Realtek and other WASAPI microphones that report 24-bit or 64-bit formats no longer stay at -120 dB. If the meter is still -120 dB, check the selected device: a `[Loopback]` output device is silent when nothing is playing, and the app shows an audio input warning toast when capture fails. The Windows build is a GUI-subsystem x64 executable with the BUTTno icon, version resource, DPI-awareness and asInvoker trustInfo manifest embedded, plus an explicit AppUserModelID (`Legionsa.BUTTno`). At startup it opens the concrete default capture endpoint (not only the virtual default handle), so Windows Privacy & security > Microphone records BUTTno like BUTT. Windows 10/11 does not always provide a per-app system consent prompt for desktop apps: BUTTno now shows a Microphone permission dialog whenever Windows reports capture blocked or capture fails, with Open Microphone settings (`ms-settings:privacy-microphone`) and Retry microphone buttons. The same Open Microphone settings button is in Settings > Audio > Streaming permissions. On Windows 11 24H2+ the system prompt appears when capture starts; on older Windows enable Settings > Privacy & security > Microphone > Let desktop apps access your microphone and allow BUTTno. Confirm the selected input is a real microphone rather than a silent [Loopback] output. The exe is not Authenticode signed with a commercial certificate, so Windows SmartScreen may warn on first launch; verify the SHA-256 checksum before running.
+Enable **Settings > Privacy & security > Microphone > Let desktop apps access your microphone**. All CPAL input sample formats are supported (8/16/24/32/64-bit integer and 32/64-bit float), so Realtek and other WASAPI microphones that report 24-bit or 64-bit formats no longer stay at -120 dB. If the meter is still -120 dB, check the selected device: a `[Loopback]` output device is silent when nothing is playing, and the app shows an audio input warning toast when capture fails. The Windows build is a GUI-subsystem x64 executable with the BUTTno icon, version resource, DPI-awareness and asInvoker trustInfo manifest embedded, plus an explicit AppUserModelID (`Legionsa.BUTTno`). At startup it opens the concrete default capture endpoint (not only the virtual default handle), so Windows Privacy & security > Microphone records BUTTno like BUTT. Windows 10 and older Windows 11 builds do not provide a per-app system microphone prompt for desktop apps. BUTTno now shows its own Microphone permission dialog on first launch on those builds and whenever Windows reports capture blocked or capture fails, with Open Microphone settings (`ms-settings:privacy-microphone`), Retry microphone, and the detected Windows build/consent/policy status. The same Open Microphone settings button and Windows microphone status are in Settings > Audio > Streaming permissions. On Windows 11 24H2+ the system prompt appears when capture starts. On older Windows enable Settings > Privacy & security > Microphone > Let desktop apps access your microphone and allow BUTTno. The check reads Microphone, Desktop apps (NonPackaged), per-exe consent, LetAppsAccessMicrophone policy and ForceDenyUnsigned policy values so blocked laptops explain the exact reason. Confirm the selected input is a real microphone rather than a silent [Loopback] output. The exe is not Authenticode signed with a commercial certificate, so Windows SmartScreen may warn on first launch; verify the SHA-256 checksum before running.
 
 ## Implemented
 
