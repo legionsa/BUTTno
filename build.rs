@@ -63,6 +63,11 @@ fn emit_prefill_defaults() {
     }
 }
 
+fn strip_verbatim_prefix(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+}
+
 fn main() {
     emit_prefill_defaults();
     println!("cargo:rerun-if-changed=assets/BUTTno.ico");
@@ -133,8 +138,8 @@ fn main() {
     let icon_path = Path::new("assets/BUTTno.ico")
         .canonicalize()
         .unwrap_or_else(|_| PathBuf::from("assets/BUTTno.ico"));
-    let manifest_string = manifest_path.to_string_lossy().replace('\\', "\\\\");
-    let icon_string = icon_path.to_string_lossy().replace('\\', "\\\\");
+    let manifest_string = strip_verbatim_prefix(&manifest_path).replace('\\', "\\\\");
+    let icon_string = strip_verbatim_prefix(&icon_path).replace('\\', "\\\\");
     let rc_path = out_dir.join("buttno.rc");
     fs::write(
         &rc_path,

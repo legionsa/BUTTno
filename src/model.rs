@@ -966,7 +966,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            config_version: 3,
+            config_version: 4,
             servers: vec![
                 ServerConfig {
                     id: 1,
@@ -1219,6 +1219,10 @@ impl Config {
                 self.network.port = 1257;
             }
         }
+        if self.config_version < 4 {
+            self.config_version = 4;
+            self.misc.windows_microphone_prompted = false;
+        }
         let default = Self::default();
         if self.mixer.len() < default.mixer.len() {
             self.mixer
@@ -1428,7 +1432,7 @@ mod tests {
         }
         config.audio.input_2 = "Default input".into();
         config.normalize();
-        assert_eq!(config.config_version, 3);
+        assert_eq!(config.config_version, 4);
         for index in [0, 1, 2, 4, 5] {
             assert!(!config.mixer[index].muted);
         }
@@ -1464,7 +1468,7 @@ mod tests {
         config.recording.auto_stop_disconnected = true;
         config.recording.start_on_signal = true;
         config.normalize();
-        assert_eq!(config.config_version, 3);
+        assert_eq!(config.config_version, 4);
         assert!(!config.recording.auto_record_enabled);
         assert!(!config.recording.auto_start_connected);
         assert!(!config.recording.auto_start_launch);
@@ -1480,7 +1484,7 @@ mod tests {
         };
         config.network.port = 1256;
         config.normalize();
-        assert_eq!(config.config_version, 3);
+        assert_eq!(config.config_version, 4);
         assert_eq!(config.network.port, 1257);
         config.network.port = 1300;
         config.config_version = 2;

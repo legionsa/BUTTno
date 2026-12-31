@@ -468,6 +468,7 @@ pub struct AudioEngine {
     config: Arc<RwLock<EngineConfig>>,
     warning: Arc<Mutex<Option<String>>>,
     capture_generation: Arc<AtomicU64>,
+    probe_status: Arc<Mutex<Option<String>>>,
 }
 
 impl AudioEngine {
@@ -486,6 +487,8 @@ impl AudioEngine {
         let shared_config = Arc::new(RwLock::new(config));
         let warning = Arc::new(Mutex::new(None));
         let capture_generation = Arc::new(AtomicU64::new(0));
+        let probe_status = Arc::new(Mutex::new(None));
+        spawn_mic_probe(probe_status.clone());
 
         let thread = MixerThread {
             config: shared_config.clone(),
@@ -523,6 +526,7 @@ impl AudioEngine {
             config: shared_config,
             warning,
             capture_generation,
+            probe_status,
         }
     }
 
@@ -534,6 +538,20 @@ impl AudioEngine {
 
     pub fn restart_capture(&self) {
         self.capture_generation.fetch_add(1, Ordering::Relaxed);
+    }
+
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub fn probe_windows_microphone(&self) {
+        if cfg!(target_os = "windows") {
+            spawn_mic_probe(self.probe_status.clone());
+        }
+    }
+
+    pub fn probe_status(&self) -> Option<String> {
+        self.probe_status
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
     }
 
     pub fn warning(&self) -> Option<String> {
@@ -882,6 +900,86 @@ impl InputRuntime {
         }
         output
     }
+}
+
+fn spawn_mic_probe(status: Arc<Mutex<Option<String>>>) {
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = status;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(mut guard) = status.lock() {
+            *guard = Some("probing Windows default microphone...".into());
+        }
+        let spawned = thread::Builder::new()
+            .name("buttno-mic-probe".into())
+            .spawn(move || {
+                let result = probe_default_microphone();
+                if let Ok(mut guard) = status.lock() {
+                    *guard = Some(result);
+                }
+            });
+        if spawned.is_err()
+            && let Ok(mut guard) = status.lock()
+        {
+            *guard = Some("probe failed: could not start probe thread".into());
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn probe_default_microphone() -> String {
+    let host = cpal::default_host();
+    let Some(device) = host.default_input_device() else {
+        return format!(
+            "probe failed: no default input device found. {}",
+            capture_permission_hint()
+        );
+    };
+    let name = device.to_string();
+    let supported = match device.default_input_config() {
+        Ok(supported) => supported,
+        Err(error) => {
+            return format!(
+                "probe config failed for '{name}': {error}. {}",
+                capture_permission_hint()
+            );
+        }
+    };
+    let channels = supported.channels();
+    let config = StreamConfig {
+        channels,
+        sample_rate: supported.sample_rate(),
+        buffer_size: cpal::BufferSize::Default,
+    };
+    let map = ChannelMap {
+        left: 0,
+        right: usize::from(channels > 1),
+        mono: false,
+    };
+    let buffer = Arc::new(Mutex::new(InputBuffer::new(supported.sample_rate())));
+    let stream = match build_typed_stream(&device, &config, supported.sample_format(), map, buffer)
+    {
+        Ok(stream) => stream,
+        Err(error) => {
+            return format!(
+                "probe build failed for '{name}': {error}. {}",
+                capture_permission_hint()
+            );
+        }
+    };
+    if let Err(error) = stream.play() {
+        return format!(
+            "probe start failed for '{name}': {error}. {}",
+            capture_permission_hint()
+        );
+    }
+    thread::sleep(Duration::from_millis(500));
+    drop(stream);
+    format!(
+        "probe started on default input '{name}'; Windows should now list BUTTno under Let desktop apps access your microphone"
+    )
 }
 
 #[derive(Default)]

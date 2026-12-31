@@ -219,8 +219,18 @@ impl ButtApp {
                             .strong(),
                     );
                     ui.label(
-                        "Windows 10 and older Windows 11 builds do not show a per-app microphone prompt, so BUTTno asks here first. Open Windows Settings > Privacy & security > Microphone, turn on Let desktop apps access your microphone (and allow BUTTno if it is listed), then return and retry. Windows 11 24H2+ also shows the system prompt when capture starts.",
+                        "Windows release builds (Windows 10 and Windows 11, including 24H2/25H2) do not show a per-app microphone prompt for desktop apps, so BUTTno asks here first and probes the default microphone. Open Windows Settings > Privacy & security > Microphone, turn on Let desktop apps access your microphone, then return and retry. Windows Insider builds may also show the system prompt when capture starts.",
                     );
+                    if let Some(probe) = self.audio.probe_status() {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(format!("Microphone probe: {probe}"))
+                                    .size(11.0)
+                                    .color(self.palette.muted),
+                            )
+                            .wrap(),
+                        );
+                    }
                     if !self.windows_mic_status.is_empty() {
                         ui.add(
                             egui::Label::new(
@@ -634,9 +644,19 @@ impl ButtApp {
                     .color(palette.success),
             );
         }
+        #[cfg(target_os = "macos")]
         ui.add(
             egui::Label::new(
                 RichText::new("If the microphone level stays at silence, allow BUTTno in System Settings > Privacy & Security > Microphone, then reconnect the device. Outgoing connections and the localhost command server need no extra permission; enable Allow remote hosts only when remote control is required.")
+                    .size(11.0)
+                    .color(palette.muted),
+            )
+            .wrap(),
+        );
+        #[cfg(target_os = "windows")]
+        ui.add(
+            egui::Label::new(
+                RichText::new("Windows release builds do not show a per-app desktop microphone prompt. BUTTno shows its own dialog and probes the default microphone so Windows lists BUTTno under Let desktop apps access your microphone. If the level stays at silence, open Windows Settings > Privacy & security > Microphone, enable Let desktop apps access your microphone, then retry.")
                     .size(11.0)
                     .color(palette.muted),
             )
@@ -675,6 +695,22 @@ impl ButtApp {
                     )
                     .wrap(),
                 );
+            }
+            if let Some(probe) = self.audio.probe_status() {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(format!("Microphone probe: {probe}"))
+                            .size(11.0)
+                            .color(palette.muted),
+                    )
+                    .wrap(),
+                );
+            }
+            if button_with_icon(ui, None, "Probe microphone", ButtonKind::Secondary, palette)
+                .clicked()
+            {
+                self.audio.probe_windows_microphone();
+                self.show_toast("Probing Windows default microphone", false);
             }
         }
     }

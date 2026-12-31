@@ -624,9 +624,7 @@ impl ButtApp {
         let status = windows_microphone_status();
         self.windows_mic_status = status.summary();
         self.mic_permission_checked = true;
-        let supports_system_prompt = status.build.unwrap_or(0) >= 26_100;
-        let should_prompt = status.blocked
-            || (!supports_system_prompt && !self.config.misc.windows_microphone_prompted);
+        let should_prompt = status.blocked || !self.config.misc.windows_microphone_prompted;
         if should_prompt {
             self.show_microphone_prompt = true;
             self.config.misc.windows_microphone_prompted = true;
@@ -647,6 +645,7 @@ impl ButtApp {
     pub(crate) fn refresh_windows_microphone_status(&mut self) {
         #[cfg(target_os = "windows")]
         {
+            self.audio.probe_windows_microphone();
             let status = windows_microphone_status();
             self.windows_mic_status = status.summary();
             if status.blocked {
