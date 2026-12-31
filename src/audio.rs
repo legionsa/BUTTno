@@ -1297,7 +1297,7 @@ fn build_input(
                             errors.push(format!("start {label} stream failed: {error}. {hint}"));
                         }
                     },
-                    Err(error) => errors.push(format!("{label}: {error}")),
+                    Err(error) => errors.push(format!("{label}: {error:#}")),
                 }
             }
             Err(error) => {
@@ -1681,34 +1681,36 @@ mod winmm {
     use super::InputBuffer;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
+    use std::thread::{self, JoinHandle};
+    use std::time::Duration;
     use windows_sys::Win32::Media::Audio::{
-        CALLBACK_FUNCTION, HWAVEIN, WAVE_FORMAT_PCM, WAVE_MAPPER, WAVEFORMATEX, WAVEHDR,
-        WAVEINCAPSW, WHDR_DONE, WHDR_PREPARED, waveInAddBuffer, waveInClose, waveInGetDevCapsW,
-        waveInGetErrorTextW, waveInGetNumDevs, waveInOpen, waveInPrepareHeader, waveInReset,
-        waveInStart, waveInStop, waveInUnprepareHeader,
+        HWAVEIN, WAVE_FORMAT_PCM, WAVE_MAPPER, WAVEFORMATEX, WAVEHDR, WAVEINCAPSW, WHDR_DONE,
+        WHDR_PREPARED, waveInAddBuffer, waveInClose, waveInGetDevCapsW, waveInGetErrorTextW,
+        waveInGetNumDevs, waveInOpen, waveInPrepareHeader, waveInReset, waveInStart, waveInStop,
+        waveInUnprepareHeader,
     };
-    use windows_sys::Win32::Media::MM_WIM_DATA;
 
-    struct Shared {
-        buffer: Arc<Mutex<InputBuffer>>,
+    struct SendHandle(HWAVEIN);
+    unsafe impl Send for SendHandle {}
+
+    struct SendHeaders(Vec<Box<WAVEHDR>>);
+    unsafe impl Send for SendHeaders {}
+
+    #[derive(Clone, Copy)]
+    struct Map {
         channels: usize,
-        map_left: usize,
-        map_right: usize,
+        left: usize,
+        right: usize,
         mono: bool,
-        stopping: AtomicBool,
     }
 
     pub(super) struct WinMmCapture {
-        handle: HWAVEIN,
-        headers: Vec<Box<WAVEHDR>>,
-        _buffers: Vec<Box<[u8]>>,
-        shared: Arc<Shared>,
+        stop: Arc<AtomicBool>,
+        thread: Option<JoinHandle<()>>,
         pub(super) buffer: Arc<Mutex<InputBuffer>>,
         pub(super) sample_rate: u32,
         pub(super) label: String,
     }
-
-    unsafe impl Send for WinMmCapture {}
 
     impl WinMmCapture {
         pub(super) fn open(
@@ -1717,13 +1719,24 @@ mod winmm {
             mono: bool,
         ) -> Result<Self, String> {
             let ids = candidate_device_ids(name);
-            let mut errors = Vec::new();
-            for device_id in ids {
+            let mut errors: Vec<String> = Vec::new();
+            'ids: for device_id in ids {
                 for (channels, rate) in [(2_u16, 48_000_u32), (2, 44_100), (1, 48_000), (1, 44_100)]
                 {
                     match Self::open_with(device_id, channels, rate, channels_request, mono) {
                         Ok(capture) => return Ok(capture),
-                        Err(error) => errors.push(error),
+                        Err(error) => {
+                            let blocked = error.contains("MMRESULT 11");
+                            if !errors.contains(&error)
+                                && !(blocked
+                                    && errors.iter().any(|item| item.contains("MMRESULT 11")))
+                            {
+                                errors.push(error);
+                            }
+                            if blocked {
+                                continue 'ids;
+                            }
+                        }
                     }
                 }
             }
@@ -1746,32 +1759,12 @@ mod winmm {
                 wBitsPerSample: 16,
                 cbSize: 0,
             };
-            let buffer = Arc::new(Mutex::new(InputBuffer::new(rate)));
-            let shared = Arc::new(Shared {
-                buffer: buffer.clone(),
-                channels: channels as usize,
-                map_left: channels_request.0.saturating_sub(1) as usize
-                    % usize::from(channels.max(1)),
-                map_right: channels_request.1.saturating_sub(1) as usize
-                    % usize::from(channels.max(1)),
-                mono,
-                stopping: AtomicBool::new(false),
-            });
             let mut handle: HWAVEIN = std::ptr::null_mut();
-            let rc = unsafe {
-                waveInOpen(
-                    &mut handle,
-                    device_id,
-                    &format,
-                    wave_in_proc as *const () as usize,
-                    Arc::as_ptr(&shared) as usize,
-                    CALLBACK_FUNCTION,
-                )
-            };
+            let rc = unsafe { waveInOpen(&mut handle, device_id, &format, 0, 0, 0) };
             if rc != 0 {
                 return Err(format!(
                     "waveInOpen({device_id}, {channels}ch {rate}Hz): {}",
-                    error_text(rc)
+                    describe_error(rc)
                 ));
             }
             let frames = (rate / 20).max(256) as usize;
@@ -1799,8 +1792,11 @@ mod winmm {
                     )
                 };
                 if rc != 0 {
-                    close_handle(handle, &mut headers, &shared);
-                    return Err(format!("waveInPrepareHeader: {}", error_text(rc)));
+                    cleanup_handle(handle, &mut headers);
+                    return Err(format!(
+                        "waveInPrepareHeader({device_id}): {}",
+                        describe_error(rc)
+                    ));
                 }
                 let rc = unsafe {
                     waveInAddBuffer(
@@ -1810,31 +1806,56 @@ mod winmm {
                     )
                 };
                 if rc != 0 {
-                    let rc_unprepare = unsafe {
+                    unsafe {
                         waveInUnprepareHeader(
                             handle,
                             &mut *header as *mut WAVEHDR,
                             size_of::<WAVEHDR>() as u32,
-                        )
-                    };
-                    let _ = rc_unprepare;
-                    close_handle(handle, &mut headers, &shared);
-                    return Err(format!("waveInAddBuffer: {}", error_text(rc)));
+                        );
+                    }
+                    cleanup_handle(handle, &mut headers);
+                    return Err(format!(
+                        "waveInAddBuffer({device_id}): {}",
+                        describe_error(rc)
+                    ));
                 }
                 headers.push(header);
                 buffers.push(data);
             }
             let rc = unsafe { waveInStart(handle) };
             if rc != 0 {
-                close_handle(handle, &mut headers, &shared);
-                return Err(format!("waveInStart: {}", error_text(rc)));
+                cleanup_handle(handle, &mut headers);
+                return Err(format!("waveInStart({device_id}): {}", describe_error(rc)));
             }
+            let map = Map {
+                channels: channels as usize,
+                left: channels_request.0.saturating_sub(1) as usize % usize::from(channels.max(1)),
+                right: channels_request.1.saturating_sub(1) as usize % usize::from(channels.max(1)),
+                mono,
+            };
+            let buffer = Arc::new(Mutex::new(InputBuffer::new(rate)));
+            let stop = Arc::new(AtomicBool::new(false));
+            let thread_stop = stop.clone();
+            let thread_buffer = buffer.clone();
             let label = device_label(device_id, channels, rate);
+            let send_handle = SendHandle(handle);
+            let send_headers = SendHeaders(headers);
+            let thread = thread::Builder::new()
+                .name("buttno-winmm".into())
+                .spawn(move || {
+                    run_capture(
+                        send_handle,
+                        send_headers,
+                        buffers,
+                        thread_buffer,
+                        map,
+                        thread_stop,
+                    );
+                })
+                .map_err(|error| format!("start WMME thread: {error}"))?;
             Ok(Self {
-                handle,
-                headers,
-                _buffers: buffers,
-                shared,
+                stop,
+                thread: Some(thread),
                 buffer,
                 sample_rate: rate,
                 label,
@@ -1844,12 +1865,88 @@ mod winmm {
 
     impl Drop for WinMmCapture {
         fn drop(&mut self) {
-            close_handle(self.handle, &mut self.headers, &self.shared);
+            self.stop.store(true, Ordering::Release);
+            if let Some(thread) = self.thread.take() {
+                let _ = thread.join();
+            }
         }
     }
 
-    fn close_handle(handle: HWAVEIN, headers: &mut [Box<WAVEHDR>], shared: &Shared) {
-        shared.stopping.store(true, Ordering::Release);
+    fn run_capture(
+        handle: SendHandle,
+        headers: SendHeaders,
+        _buffers: Vec<Box<[u8]>>,
+        buffer: Arc<Mutex<InputBuffer>>,
+        map: Map,
+        stop: Arc<AtomicBool>,
+    ) {
+        let handle = handle.0;
+        let mut headers = headers.0;
+        let header_size = size_of::<WAVEHDR>() as u32;
+        while !stop.load(Ordering::Acquire) {
+            let mut processed = false;
+            for header in headers.iter_mut() {
+                if (header.dwFlags & WHDR_DONE) == 0 {
+                    continue;
+                }
+                let len = header.dwBytesRecorded as usize;
+                if len > 0 && !header.lpData.is_null() {
+                    let stride = map.channels.max(1) * 2;
+                    let left_index = map.left * 2;
+                    let right_index = map.right * 2;
+                    let mut pairs = Vec::new();
+                    if left_index + 1 < stride && right_index + 1 < stride {
+                        let bytes =
+                            unsafe { std::slice::from_raw_parts(header.lpData as *const u8, len) };
+                        for chunk in bytes.chunks_exact(stride) {
+                            let left =
+                                i16::from_le_bytes([chunk[left_index], chunk[left_index + 1]])
+                                    as f32
+                                    / 32_768.0;
+                            let right =
+                                i16::from_le_bytes([chunk[right_index], chunk[right_index + 1]])
+                                    as f32
+                                    / 32_768.0;
+                            if map.mono {
+                                let mono = (left + right) * 0.5;
+                                pairs.push((mono, mono));
+                            } else {
+                                pairs.push((left, right));
+                            }
+                        }
+                    }
+                    if !pairs.is_empty()
+                        && let Ok(mut guard) = buffer.lock()
+                    {
+                        for (left, right) in pairs {
+                            guard.push(left, right);
+                        }
+                    }
+                }
+                header.dwBytesRecorded = 0;
+                header.dwFlags &= !WHDR_DONE;
+                unsafe {
+                    waveInAddBuffer(handle, &mut **header as *mut WAVEHDR, header_size);
+                }
+                processed = true;
+            }
+            if !processed {
+                thread::sleep(Duration::from_millis(5));
+            }
+        }
+        unsafe {
+            waveInStop(handle);
+            waveInReset(handle);
+            for header in headers.iter_mut() {
+                if (header.dwFlags & WHDR_PREPARED) != 0 {
+                    waveInUnprepareHeader(handle, &mut **header as *mut WAVEHDR, header_size);
+                }
+            }
+            waveInClose(handle);
+        }
+    }
+
+    fn cleanup_handle(handle: HWAVEIN, headers: &mut [Box<WAVEHDR>]) {
         unsafe {
             waveInStop(handle);
             waveInReset(handle);
@@ -1863,60 +1960,6 @@ mod winmm {
                 }
             }
             waveInClose(handle);
-        }
-    }
-
-    unsafe extern "system" fn wave_in_proc(
-        hwi: HWAVEIN,
-        msg: u32,
-        instance: usize,
-        param1: usize,
-        _param2: usize,
-    ) {
-        if msg != MM_WIM_DATA || instance == 0 || param1 == 0 {
-            return;
-        }
-        let shared = unsafe { &*(instance as *const Shared) };
-        if shared.stopping.load(Ordering::Acquire) {
-            return;
-        }
-        let header = unsafe { &mut *(param1 as *mut WAVEHDR) };
-        let len = header.dwBytesRecorded as usize;
-        if len > 0 && !header.lpData.is_null() {
-            let bytes = unsafe { std::slice::from_raw_parts(header.lpData as *const u8, len) };
-            let channels = shared.channels.max(1);
-            let stride = channels * 2;
-            let mut pairs = Vec::new();
-            for chunk in bytes.chunks_exact(stride) {
-                let left = i16::from_le_bytes([
-                    chunk[shared.map_left * 2],
-                    chunk[shared.map_left * 2 + 1],
-                ]) as f32
-                    / 32_768.0;
-                let right = i16::from_le_bytes([
-                    chunk[shared.map_right * 2],
-                    chunk[shared.map_right * 2 + 1],
-                ]) as f32
-                    / 32_768.0;
-                if shared.mono {
-                    let mono = (left + right) * 0.5;
-                    pairs.push((mono, mono));
-                } else {
-                    pairs.push((left, right));
-                }
-            }
-            if let Ok(mut guard) = shared.buffer.lock() {
-                for (left, right) in pairs {
-                    guard.push(left, right);
-                }
-            }
-        }
-        header.dwBytesRecorded = 0;
-        header.dwFlags &= !WHDR_DONE;
-        if (header.dwFlags & WHDR_PREPARED) != 0 {
-            unsafe {
-                waveInAddBuffer(hwi, header, size_of::<WAVEHDR>() as u32);
-            }
         }
     }
 
@@ -1982,6 +2025,17 @@ mod winmm {
             device_name(device_id).unwrap_or_else(|| format!("device {device_id}"))
         };
         format!("WMME '{name}' {channels}ch {rate} Hz")
+    }
+
+    fn describe_error(code: u32) -> String {
+        let text = error_text(code);
+        if code == 11 {
+            format!(
+                "{text}; blocked by Windows privacy or security-software microphone protection (not a format problem). Allow BUTTno in that app, or enable signing for unsigned apps"
+            )
+        } else {
+            text
+        }
     }
 
     fn error_text(code: u32) -> String {

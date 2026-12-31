@@ -585,6 +585,10 @@ impl ButtApp {
                 || warning.contains("unavailable")
                 || warning.contains("stream failed")
                 || warning.contains("not found")
+                || warning.contains("build input stream")
+                || warning.contains("WMME")
+                || warning.contains("MMRESULT")
+                || warning.contains("blocked")
             {
                 self.show_microphone_prompt = true;
             }

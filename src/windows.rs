@@ -219,7 +219,7 @@ impl ButtApp {
                             .strong(),
                     );
                     ui.label(
-                        "Windows release builds (Windows 10 and Windows 11, including 24H2/25H2) do not show a per-app microphone prompt for desktop apps, so BUTTno asks here first and probes the default microphone. Open Windows Settings > Privacy & security > Microphone, turn on Let desktop apps access your microphone, then return and retry. Windows Insider builds may also show the system prompt when capture starts.",
+                        "Windows release builds (Windows 10 and Windows 11, including 24H2/25H2) do not show a per-app microphone prompt for desktop apps, so BUTTno asks here first and probes the default microphone. Open Windows Settings > Privacy & security > Microphone, turn on Let desktop apps access your microphone, then return and retry. If the probe reports MMRESULT 11 while those toggles are on, a security suite (Kaspersky, ESET, Avast, McAfee, etc.) is blocking BUTTno's microphone access: allow BUTTno in its microphone protection. Security policies that block unsigned apps require the signed build.",
                     );
                     if let Some(probe) = self.audio.probe_status() {
                         ui.add(
@@ -656,7 +656,7 @@ impl ButtApp {
         #[cfg(target_os = "windows")]
         ui.add(
             egui::Label::new(
-                RichText::new("Windows release builds do not show a per-app desktop microphone prompt. BUTTno shows its own dialog and probes the default microphone so Windows lists BUTTno under Let desktop apps access your microphone. If the level stays at silence, open Windows Settings > Privacy & security > Microphone, enable Let desktop apps access your microphone, then retry.")
+                RichText::new("Windows release builds do not show a per-app desktop microphone prompt. BUTTno shows its own dialog and probes the default microphone so Windows lists BUTTno under Let desktop apps access your microphone. If the level stays at silence, open Windows Settings > Privacy & security > Microphone, enable Let desktop apps access your microphone, then retry. An MMRESULT 11 waveInOpen error while those toggles are on means a security suite is blocking BUTTno; allow it there. Policies that reject unsigned apps need the signed build.")
                     .size(11.0)
                     .color(palette.muted),
             )
