@@ -24,6 +24,12 @@ fn which(name: &str) -> Option<PathBuf> {
         if candidate.exists() {
             return Some(candidate);
         }
+        if !name.ends_with(".exe") {
+            let candidate = dir.join(format!("{name}.exe"));
+            if candidate.exists() {
+                return Some(candidate);
+            }
+        }
     }
     None
 }
@@ -174,7 +180,8 @@ END
         "LLVM_CVTRES",
         "/opt/homebrew/opt/llvm/bin/llvm-cvtres",
     )
-    .expect("llvm-cvtres not found; install LLVM or set LLVM_CVTRES");
+    .or_else(|| find_tool("cvtres", "CVTRES", "cvtres"))
+    .expect("llvm-cvtres or cvtres not found; install LLVM or set LLVM_CVTRES/CVTRES");
     let obj_path = out_dir.join("buttno_resources.obj");
     let status = Command::new(&rc_tool)
         .current_dir(&out_dir)

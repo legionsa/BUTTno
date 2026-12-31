@@ -45,8 +45,18 @@ jobs:
           if (-not (Get-Command llvm-rc -ErrorAction SilentlyContinue)) {
             throw "llvm-rc is required by build.rs"
           }
-          if (-not (Get-Command llvm-cvtres -ErrorAction SilentlyContinue)) {
-            throw "llvm-cvtres is required by build.rs"
+          if (-not (Get-Command llvm-cvtres -ErrorAction SilentlyContinue) -and -not (Get-Command cvtres -ErrorAction SilentlyContinue)) {
+            $vswhere = Join-Path "${env:ProgramFiles(x86)}" "Microsoft Visual Studio\Installer\vswhere.exe"
+            $vs = & $vswhere -latest -products * -property installationPath
+            if (-not $vs) { throw "Could not locate Visual Studio cvtres tool" }
+            $cvtres = Get-ChildItem (Join-Path $vs "VC\Tools\MSVC") -Recurse -Filter "cvtres.exe" -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -like "*Hostx64\x64*" } |
+              Select-Object -First 1
+            if (-not $cvtres) { throw "Could not locate cvtres.exe under $vs" }
+            $cvtresDir = Split-Path $cvtres.FullName
+            $cvtresDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:Path = "$cvtresDir;$env:Path"
+            Write-Host "Using $($cvtres.FullName) for resource conversion"
           }
 
       - name: Resolve version and build settings
