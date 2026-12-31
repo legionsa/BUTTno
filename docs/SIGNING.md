@@ -40,7 +40,7 @@ Free, trusted code signing cannot be completed entirely from the command line:
      </artifact-configuration>
      ```
 
-   The workflow passes the display version (for example `0.3.6e`) as the `version` parameter, matching the PE `ProductVersion` metadata written by `build.rs`.
+   The workflow passes the display version (for example `0.3.6f`) as the `version` parameter, matching the PE `ProductVersion` metadata written by `build.rs`.
 6. Create a SignPath API token for a CI user with submitter permission, then set GitHub repository secret/variables:
 
    ```sh

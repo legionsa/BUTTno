@@ -1,17 +1,17 @@
 {
-  "version": "0.3.6e",
+  "version": "0.3.6f",
   "pub_date": "2026-12-31",
-  "notes": "BUTTno 0.3.6e: Fixed the Windows microphone permission dialog Not now button so it actually closes and stays closed for the session (the blocked/capture-failed check no longer reopens the popup every frame). Adds SignPath Foundation Windows signing workflow and artifact configuration, code signing policy, privacy policy, and macOS Developer ID/notarization support. Includes 0.3.6d BUTTno/BUTT side-by-side differentiation (control port 1257) and 0.3.6c Windows microphone permission diagnostics plus all prior features.",
+  "notes": "BUTTno 0.3.6f: Fixed the Windows microphone permission dialog Not now button so it actually closes and stays closed for the session (the blocked/capture-failed check no longer reopens the popup every frame). Adds SignPath Foundation Windows signing workflow and artifact configuration, code signing policy, privacy policy, and macOS Developer ID/notarization support. Includes 0.3.6d BUTTno/BUTT side-by-side differentiation (control port 1257) and 0.3.6c Windows microphone permission diagnostics plus all prior features.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6e.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6e/BUTTno-0.3.6e.dmg",
+      "name": "BUTTno-0.3.6f.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f.dmg",
       "sha256": "e6d0022f9919d89d417d59a4fc78c4313a2e985e126743ad005cb65e1075d5eb",
       "size": 11912192
     },
     "windows": {
-      "name": "BUTTno-0.3.6e-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6e/BUTTno-0.3.6e-windows-x64.exe",
+      "name": "BUTTno-0.3.6f-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f-windows-x64.exe",
       "sha256": "e7b6bd1484d0525211fb49eec63210c64dd7934b982f7440f195563f218d0073",
       "size": 27902976
     }
