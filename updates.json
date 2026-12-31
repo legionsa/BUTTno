@@ -1,19 +1,19 @@
 {
-  "version": "0.3.6c",
-  "pub_date": "2026-12-29",
-  "notes": "BUTTno 0.3.6c: Windows microphone permission prompt now opens on first launch on Windows 10/older Windows 11 builds even when Windows has no per-app prompt, with detailed build/consent/policy detection (Microphone, NonPackaged desktop apps, per-exe consent, LetAppsAccessMicrophone and ForceDenyUnsigned policies), status shown in the prompt and Settings > Audio, Open Microphone settings and Retry microphone actions, plus all previous Windows capture, loopback, encryption, and desktop features.",
+  "version": "0.3.6d",
+  "pub_date": "2026-12-31",
+  "notes": "BUTTno 0.3.6d: Differentiated from BUTT for side-by-side installs: unique default control port 1257 (BUTT uses 1256), explicit port-conflict hint if 1256 is chosen, clearer network settings text, and README side-by-side identity table covering bundle ID, Windows AppUserModelID, config, recordings, microphone permission, MIDI client and control port. Includes all 0.3.6c Windows microphone permission prompting and diagnostics plus BUTT 1.47 features and prior fixes.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6c.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c.dmg",
-      "sha256": "d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f",
-      "size": 11907584
+      "name": "BUTTno-0.3.6d.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6d/BUTTno-0.3.6d.dmg",
+      "sha256": "b99d6e36516bd1156602ad88a1143e4d4c2c3d4b13fe8ee7422b96c815ef2f46",
+      "size": 11912192
     },
     "windows": {
-      "name": "BUTTno-0.3.6c-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c-windows-x64.exe",
-      "sha256": "1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191",
-      "size": 27902464
+      "name": "BUTTno-0.3.6d-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6d/BUTTno-0.3.6d-windows-x64.exe",
+      "sha256": "5a0ac692203bf38f59c860f291e5358f1301dbd368491f27824820dde49c80e8",
+      "size": 27902976
     }
   }
 }

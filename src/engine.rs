@@ -479,7 +479,7 @@ async fn stream_icecast_attempt(
         .request(method, server.source_url())
         .basic_auth(&server.username, Some(&server.password))
         .header("Content-Type", params.encoder.codec.content_type())
-        .header("User-Agent", "BUTTno/0.1.0")
+        .header("User-Agent", concat!("BUTTno/", env!("CARGO_PKG_VERSION")))
         .header("Ice-Name", &server.station_name)
         .header("Ice-Genre", &server.genre)
         .header("Ice-Description", &server.description)
@@ -594,7 +594,11 @@ async fn stream_shoutcast(
     let mut handshake = String::new();
     handshake.push_str(&format!("{password_line}\r\n"));
     handshake.push_str(&format!("Host: {host}\r\n"));
-    handshake.push_str("User-Agent: BUTTno/0.1.0\r\n");
+    handshake.push_str(concat!(
+        "User-Agent: BUTTno/",
+        env!("CARGO_PKG_VERSION"),
+        "\r\n"
+    ));
     handshake.push_str(&format!("icy-name: {}\r\n", server.station_name));
     handshake.push_str(&format!("icy-genre: {}\r\n", server.genre));
     handshake.push_str(&format!("icy-url: {}\r\n", server.url));

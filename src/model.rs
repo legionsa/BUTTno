@@ -457,7 +457,7 @@ impl Default for NetworkSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            port: 1256,
+            port: 1257,
             allow_remote: false,
             require_token: false,
             token: "change-me".into(),
@@ -966,7 +966,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            config_version: 2,
+            config_version: 3,
             servers: vec![
                 ServerConfig {
                     id: 1,
@@ -1213,6 +1213,12 @@ impl Config {
             self.recording.start_on_signal = false;
             self.recording.stop_on_silence = false;
         }
+        if self.config_version < 3 {
+            self.config_version = 3;
+            if self.network.port == 1256 {
+                self.network.port = 1257;
+            }
+        }
         let default = Self::default();
         if self.mixer.len() < default.mixer.len() {
             self.mixer
@@ -1422,7 +1428,7 @@ mod tests {
         }
         config.audio.input_2 = "Default input".into();
         config.normalize();
-        assert_eq!(config.config_version, 2);
+        assert_eq!(config.config_version, 3);
         for index in [0, 1, 2, 4, 5] {
             assert!(!config.mixer[index].muted);
         }
@@ -1458,12 +1464,28 @@ mod tests {
         config.recording.auto_stop_disconnected = true;
         config.recording.start_on_signal = true;
         config.normalize();
-        assert_eq!(config.config_version, 2);
+        assert_eq!(config.config_version, 3);
         assert!(!config.recording.auto_record_enabled);
         assert!(!config.recording.auto_start_connected);
         assert!(!config.recording.auto_start_launch);
         assert!(!config.recording.auto_stop_disconnected);
         assert!(!config.recording.start_on_signal);
+    }
+
+    #[test]
+    fn migrates_control_port_away_from_butt_default() {
+        let mut config = Config {
+            config_version: 2,
+            ..Config::default()
+        };
+        config.network.port = 1256;
+        config.normalize();
+        assert_eq!(config.config_version, 3);
+        assert_eq!(config.network.port, 1257);
+        config.network.port = 1300;
+        config.config_version = 2;
+        config.normalize();
+        assert_eq!(config.network.port, 1300);
     }
 
     #[test]

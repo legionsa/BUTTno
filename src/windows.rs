@@ -1081,7 +1081,7 @@ impl ButtApp {
             );
         });
         ui.label(
-            RichText::new("The command server listens on 127.0.0.1 by default. Use -A to allow remote hosts, -U for UDP, -x to disable. Command line: -s start, -d stop, -r/-t record, -n split, -u <song>, -S status, -q quit, -C cut delay, -D <seconds>.")
+            RichText::new("BUTTno uses port 1257 by default so it can run alongside BUTT (which uses 1256). The command server listens on 127.0.0.1 by default. Use -A to allow remote hosts, -U for UDP, -x to disable. Command line: -s start, -d stop, -r/-t record, -n split, -u <song>, -S status, -q quit, -C cut delay, -D <seconds>.")
                 .size(11.0)
                 .color(palette.muted),
         );

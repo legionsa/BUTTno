@@ -696,7 +696,7 @@ pub fn parse_cli(args: &[String]) -> Result<CliOutcome> {
         } else {
             options.control_host.clone()
         };
-        let port = options.port.unwrap_or(1256);
+        let port = options.port.unwrap_or(1257);
         return Ok(CliOutcome::Control {
             host,
             port,
@@ -723,7 +723,7 @@ pub fn help_text() -> &'static str {
        -A            accept control commands from remote hosts\n\
        -U            use UDP for the command server\n\
        -x            disable the command server\n\
-       -p <port>     command server port (default 1256)\n\
+       -p <port>     command server port (default 1257)\n\
      \n\
      Control mode:\n\
        -s [name]     start broadcasting (optionally a server/station name)\n\
@@ -739,7 +739,7 @@ pub fn help_text() -> &'static str {
        -o <sec>      recording silence stop threshold\n\
        -S            request status information\n\
        -a <address>  remote host to control\n\
-       -p <port>     remote control port (default 1256)\n\
+       -p <port>     remote control port (default 1257)\n\
        -U            send the command via UDP\n\
        -C            cut the delayed broadcast buffer\n\
        -D <seconds>  set broadcast delay in seconds\n"

@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.6c-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.6d-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -15,7 +15,23 @@
 
 BUTTno is an independent Rust desktop application for internet radio broadcasting, streaming, and recording. It is built with `eframe` and `egui`, captures audio with `cpal`, and implements the BUTT 1.47 feature set in its own Rust codebase, plus a broadcast delay safety feature inspired by OBS.
 
-BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not include BUTTM source code, binaries, icons, screenshots, manuals, or other proprietary assets. 
+BUTTno is not affiliated with, endorsed by, or sponsored by BUTTM. It does not include BUTTM source code, binaries, icons, screenshots, manuals, or other proprietary assets.
+
+## Running alongside BUTT
+
+BUTT and BUTTno can be installed and run on the same machine without sharing application identity or data:
+
+| Item | BUTT | BUTTno |
+| --- | --- | --- |
+| macOS bundle ID | BUTT's own bundle ID | `app.buttno.desktop` |
+| Windows AppUserModelID | BUTT's own ID | `Legionsa.BUTTno` |
+| Config | BUTT config directory | `~/Library/Application Support/BUTTno/config.json`, `%APPDATA%\BUTTno\config.json` |
+| Recordings | BUTT recordings folder | `Music/BUTTno recordings` |
+| Microphone permission | BUTT executable/bundle | BUTTno executable/bundle (`BUTTno` usage text) |
+| Control server default | TCP/UDP port 1256 | TCP/UDP port 1257 |
+| MIDI client name | BUTT | BUTTno |
+
+If you set BUTTno's control port to 1256 manually, it will conflict with BUTT while both are running. Keep 1257 for side-by-side use, or pass `-p 1257` to `butt-client`. 
 
 Why did we create BUTTno? We need a crucial feature such as a stream delay like in OBS. Also, a different direction over the product development.
 
@@ -23,23 +39,23 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.6c.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6c.dmg) | 11,907,584 bytes (11 MB) | `d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f` |
-| Windows x64 | [BUTTno-0.3.6c-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6c-windows-x64.exe) | 27,902,464 bytes (26 MB) | `1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191` |
+| macOS Apple Silicon | [BUTTno-0.3.6d.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6d.dmg) | 11,912,192 bytes (12 MB) | `b99d6e36516bd1156602ad88a1143e4d4c2c3d4b13fe8ee7422b96c815ef2f46` |
+| Windows x64 | [BUTTno-0.3.6d-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6d-windows-x64.exe) | 27,902,976 bytes (28 MB) | `5a0ac692203bf38f59c860f291e5358f1301dbd368491f27824820dde49c80e8` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.6c.dmg`
-- `dist/BUTTno-0.3.6c-windows-x64.exe`
+- `dist/BUTTno-0.3.6d.dmg`
+- `dist/BUTTno-0.3.6d-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f  BUTTno-0.3.6c.dmg
-1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191  BUTTno-0.3.6c-windows-x64.exe
+b99d6e36516bd1156602ad88a1143e4d4c2c3d4b13fe8ee7422b96c815ef2f46  BUTTno-0.3.6d.dmg
+5a0ac692203bf38f59c860f291e5358f1301dbd368491f27824820dde49c80e8  BUTTno-0.3.6d-windows-x64.exe
 ```
 
 macOS:
@@ -51,12 +67,12 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.6c-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.6d-windows-x64.exe SHA256
 ```
 
 ## Status
 
-Version 0.3.6c implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.6d implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -87,21 +103,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.6c",
-  "pub_date": "2026-12-29",
+  "version": "0.3.6d",
+  "pub_date": "2026-12-31",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6c.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c.dmg",
-      "sha256": "d4e2d569fd88cf5de6cee11f85cd7fc6eade3d4b667b617147d0a983b3c7414f",
-      "size": 11907584
+      "name": "BUTTno-0.3.6d.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6d/BUTTno-0.3.6d.dmg",
+      "sha256": "b99d6e36516bd1156602ad88a1143e4d4c2c3d4b13fe8ee7422b96c815ef2f46",
+      "size": 11912192
     },
     "windows": {
-      "name": "BUTTno-0.3.6c-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6c/BUTTno-0.3.6c-windows-x64.exe",
-      "sha256": "1e86c2a1d4ebac8d7b93cda09058f061035c6f666193a6fedf2492f1feadb191",
-      "size": 27902464
+      "name": "BUTTno-0.3.6d-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6d/BUTTno-0.3.6d-windows-x64.exe",
+      "sha256": "5a0ac692203bf38f59c860f291e5358f1301dbd368491f27824820dde49c80e8",
+      "size": 27902976
     }
   }
 }
@@ -134,7 +150,7 @@ The app bundle declares the required privacy keys in `Info.plist`:
 - `NSLocalNetworkUsageDescription`: streams, listener statistics, and remote control on the local network.
 - `NSAppleEventsUsageDescription`: reads the current track from Music, Spotify, or Vox when player metadata is enabled.
 
-On first capture, macOS prompts for microphone access. This release was launched from the packaged bundle and verified: the main level meter captured live input and no audio warning was shown. The local command server listens on `127.0.0.1:1256`. Outgoing connections to Icecast, Shoutcast, and WHIP do not need an extra macOS permission; enabling **Allow remote hosts** can trigger the Local Network prompt.
+On first capture, macOS prompts for microphone access. This release was launched from the packaged bundle and verified: the main level meter captured live input and no audio warning was shown. The local command server listens on `127.0.0.1:1257`. Outgoing connections to Icecast, Shoutcast, and WHIP do not need an extra macOS permission; enabling **Allow remote hosts** can trigger the Local Network prompt.
 
 If the input level stays at silence, open **Settings > Audio > Streaming permissions** and click **Open Microphone settings**, or go to **System Settings > Privacy & Security > Microphone** and enable BUTTno. Player metadata additionally requires **Automation** permission for Music, Spotify, or Vox. Output devices used as loopback inputs need macOS 14.6 or newer and may trigger the System Audio Recording permission. The packaged app is ad-hoc signed; Gatekeeper may require right-click **Open** because it is not notarized.
 
@@ -161,7 +177,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 - **Settings window**: Save and Cancel are docked in a fixed footer at the bottom of the window.
 - **GUI settings**: display color with automatic contrast adjustment, VU mode, always-show VU tabs, 25-300% scaling, attached settings window, always-on-top, remembered window position/size, hidden log on startup, 5-second display cycling, start minimized, disabled gain control, show listeners, list update rate, confirm before quitting.
 - **Updates**: Settings > Updates page with startup check, release notes, download, SHA-256 verification, and open installer from the hardcoded GitHub manifest.
-- **Network control**: command server on port 1256 (TCP or UDP, local or remote with `-A`, disable with `-x`), binary protocol compatible with the upstream `butt-client` and `butt` CLI, plus text commands `-C` and `-D` for delay control.
+- **Network control**: command server on port 1257 by default (TCP or UDP, local or remote with `-A`, disable with `-x`), chosen so it does not collide with BUTT on 1256; binary protocol compatible with the upstream `butt-client` and `butt` CLI when using `-p 1257`, plus text commands `-C` and `-D` for delay control.
 - **Command line**: `-c`, `-L`, `-A`, `-U`, `-x`, `-p`, `-s [name]`, `-d`, `-r`, `-t`, `-n`, `-q`, `-u <song>`, `-M/-m/-O/-o <threshold>`, `-S`, `-a <address>`, and delay extensions `-C` / `-D <seconds>`.
 - **Other**: dual-deck audio player with library, show list, soundboard (mixed into the Audio Player channel for stream/record), scheduler, notifications, password lock/startup lock, security options, persistent JSON configuration with legacy migration, dark/light/system themes.
 - **Listener stats**: Icecast `status-json.xsl` and Shoutcast `7.html`, with custom URL or mountpoint and configurable refresh interval.

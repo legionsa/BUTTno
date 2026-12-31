@@ -2365,7 +2365,16 @@ impl ButtApp {
                 );
                 self.control_server = Some(server);
             }
-            Err(error) => self.set_status(format!("Control server: {error}"), true),
+            Err(error) => {
+                let hint = if port == 1256 {
+                    " (port 1256 is BUTT's default; let BUTTno use 1257 or another port in Settings > Network)"
+                } else {
+                    " (choose another port in Settings > Network if another app is using it)"
+                };
+                let message = format!("Control server: {error}{hint}");
+                self.set_status(message.clone(), true);
+                self.show_toast(message, true);
+            }
         }
     }
 
