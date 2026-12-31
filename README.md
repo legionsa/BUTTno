@@ -4,7 +4,7 @@
 
 # BUTTno
 
-[![Release](https://img.shields.io/badge/release-v0.3.6f-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.6g-0a84ff?style=flat-square)](https://github.com/legionsa/BUTTno/releases/latest)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-1c1c1e?style=flat-square&logo=apple&logoColor=white)](#download)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f7a35?style=flat-square)](LICENSE)
@@ -39,23 +39,23 @@ Why did we create BUTTno? We need a crucial feature such as a stream delay like 
 
 | Platform | Download | Size | SHA-256 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | [BUTTno-0.3.6f.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6f.dmg) | 11,913,728 bytes (12 MB) | `45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883` |
-| Windows x64 | [BUTTno-0.3.6f-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6f-windows-x64.exe) | 27,920,384 bytes (28 MB) | `afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08` |
+| macOS Apple Silicon | [BUTTno-0.3.6g.dmg](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6g.dmg) | 11,912,192 bytes (12 MB) | `538b48a9553c00e1a8ba7524b457496406aad67579a2d29a63c3c261af18d7fb` |
+| Windows x64 | [BUTTno-0.3.6g-windows-x64.exe](https://github.com/legionsa/BUTTno/releases/latest/download/BUTTno-0.3.6g-windows-x64.exe) | 27,954,688 bytes (28 MB) | `a7f339f5abe3f7505e434c1fbef0a84e0f7e88305e4972490c9b5eda0ab3b026` |
 | Checksums | [SHA256SUMS.txt](https://github.com/legionsa/BUTTno/releases/latest/download/SHA256SUMS.txt) | | |
 | Update manifest | [updates.json](https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json) | | |
 
 Local build artifacts are also written to [`dist/`](dist/):
 
-- `dist/BUTTno-0.3.6f.dmg`
-- `dist/BUTTno-0.3.6f-windows-x64.exe`
+- `dist/BUTTno-0.3.6g.dmg`
+- `dist/BUTTno-0.3.6g-windows-x64.exe`
 - `dist/SHA256SUMS.txt`
 - `dist/updates.json`
 
 ### Verify SHA-256
 
 ```text
-45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883  BUTTno-0.3.6f.dmg
-afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08  BUTTno-0.3.6f-windows-x64.exe
+538b48a9553c00e1a8ba7524b457496406aad67579a2d29a63c3c261af18d7fb  BUTTno-0.3.6g.dmg
+a7f339f5abe3f7505e434c1fbef0a84e0f7e88305e4972490c9b5eda0ab3b026  BUTTno-0.3.6g-windows-x64.exe
 ```
 
 macOS:
@@ -67,7 +67,7 @@ shasum -a 256 -c SHA256SUMS.txt
 Windows (Command Prompt or PowerShell):
 
 ```bat
-certutil -hashfile BUTTno-0.3.6f-windows-x64.exe SHA256
+certutil -hashfile BUTTno-0.3.6g-windows-x64.exe SHA256
 ```
 
 ## Code signing policy
@@ -85,7 +85,7 @@ See [docs/SIGNING.md](docs/SIGNING.md) for the exact SignPath settings, apply ch
 
 ## Status
 
-Version 0.3.6f implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
+Version 0.3.6g implements the BUTT 1.47 feature set, including Icecast, Shoutcast, WebRTC (WHIP), recording, DSP, MIDI control, network control, listener statistics, automatic song metadata, the main window/Mixer/Settings workflows, and a GitHub manifest updater.
 
 ## Broadcast delay (accident safety)
 
@@ -116,21 +116,21 @@ The manifest contains the latest version, release notes, publish date, and platf
 
 ```json
 {
-  "version": "0.3.6f",
+  "version": "0.3.6g",
   "pub_date": "2026-12-31",
   "notes": "Release notes shown in Settings > Updates.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6f.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f.dmg",
-      "sha256": "45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883",
-      "size": 11913728
+      "name": "BUTTno-0.3.6g.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6g/BUTTno-0.3.6g.dmg",
+      "sha256": "538b48a9553c00e1a8ba7524b457496406aad67579a2d29a63c3c261af18d7fb",
+      "size": 11912192
     },
     "windows": {
-      "name": "BUTTno-0.3.6f-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f-windows-x64.exe",
-      "sha256": "afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08",
-      "size": 27920384
+      "name": "BUTTno-0.3.6g-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6g/BUTTno-0.3.6g-windows-x64.exe",
+      "sha256": "a7f339f5abe3f7505e434c1fbef0a84e0f7e88305e4972490c9b5eda0ab3b026",
+      "size": 27954688
     }
   }
 }
@@ -169,7 +169,11 @@ If the input level stays at silence, open **Settings > Audio > Streaming permiss
 
 ### Windows
 
-Enable **Settings > Privacy & security > Microphone > Let desktop apps access your microphone**. All CPAL input sample formats are supported (8/16/24/32/64-bit integer and 32/64-bit float), so Realtek and other WASAPI microphones that report 24-bit or 64-bit formats no longer stay at -120 dB. If the meter is still -120 dB, check the selected device: a `[Loopback]` output device is silent when nothing is playing, and the app shows an audio input warning toast when capture fails. The Windows build is a GUI-subsystem x64 executable with the BUTTno icon, version resource, DPI-awareness and asInvoker trustInfo manifest embedded, plus an explicit AppUserModelID (`Legionsa.BUTTno`). At startup it opens the concrete default capture endpoint (not only the virtual default handle), so Windows Privacy & security > Microphone records BUTTno like BUTT. Windows 10 and older Windows 11 builds do not provide a per-app system microphone prompt for desktop apps. BUTTno now shows its own Microphone permission dialog on first launch on those builds and whenever Windows reports capture blocked or capture fails, with Open Microphone settings (`ms-settings:privacy-microphone`), Retry microphone, and the detected Windows build/consent/policy status. The same Open Microphone settings button and Windows microphone status are in Settings > Audio > Streaming permissions. On Windows 11 24H2+ the system prompt appears when capture starts. On older Windows enable Settings > Privacy & security > Microphone > Let desktop apps access your microphone and allow BUTTno. The check reads Microphone, Desktop apps (NonPackaged), per-exe consent, LetAppsAccessMicrophone policy and ForceDenyUnsigned policy values so blocked laptops explain the exact reason. Confirm the selected input is a real microphone rather than a silent [Loopback] output. The exe is not Authenticode signed with a commercial certificate, so Windows SmartScreen may warn on first launch; verify the SHA-256 checksum before running.
+Enable **Settings > Privacy & security > Microphone > Let desktop apps access your microphone**. Windows release builds (Windows 10 and Windows 11, including 24H2/25H2) do not provide a native per-app desktop microphone prompt; the app list under that toggle is populated only after an app successfully opens the default microphone. BUTTno shows its own Microphone permission dialog on first launch on every Windows build, probes the default microphone so Windows registers BUTTno in that list, and displays the probe result and Windows build/consent/policy status in the dialog and under Settings > Audio > Streaming permissions. **Not now** closes the dialog for the session; **Open Microphone settings** launches `ms-settings:privacy-microphone`; **Retry microphone** and **Probe microphone** re-run capture and the default-microphone probe.
+
+On laptops where WASAPI/CPAL cannot open the microphone but BUTT (PortAudio) works, BUTTno 0.3.6g automatically falls back to **Windows WMME (waveIn)**, which uses the same legacy multimedia capture path as PortAudio's MME fallback. If a WASAPI capture stream starts but delivers no frames for 1.5 seconds, the watchdog switches that input to WMME. The Windows primary input list also shows every WMME input explicitly as `[Windows WMME]` so a working microphone can be selected even if WASAPI enumeration fails. All CPAL input sample formats are supported (8/16/24/32/64-bit integer and 32/64-bit float); WMME uses 16-bit PCM at 48/44.1 kHz. A `[Loopback]` output device is silent when nothing is playing, so choose a real microphone input for voice.
+
+Windows code signing is not required for microphone access when **Let desktop apps access your microphone** is on; signing affects SmartScreen and SignPath/enterprise policy. The exe is not yet Authenticode-signed until SignPath Foundation approves the project (see [docs/SIGNING.md](docs/SIGNING.md)), so SmartScreen may warn on first launch; verify the SHA-256 checksum.
 
 ## Implemented
 
@@ -179,7 +183,7 @@ Enable **Settings > Privacy & security > Microphone > Let desktop apps access yo
 - **Main window**: full-height sidebar navigation with Hugeicons, dot-matrix display with cycleable online time, data sent, recording time, data recorded and On Air state, functional Stream/Record VU meter tabs (solid/gradient), gain slider (-24..+24 dB, double-click reset, right-click numeric entry, disable option), broadcast delay controls with Seconds/Minutes dropdown, and flat station, song-source and recording panes.
 - **Interface**: Server Manager form scrolls with a fixed Save and Cancel footer so every field and action stays reachable. macOS 27 Golden Gate layout principles (full-height sidebar, flat content plane, hairline dividers, restrained Liquid Glass style on transient windows, SF Pro and SF Mono typography, dark and light appearances, accessible contrast). All icons are Hugeicons Stroke Rounded SVGs under the MIT license (see `assets/icons/LICENSE.md`).
 - **App icon**: original glassmorphic squircle icon with violet broadcast waves, a glossy purple sphere, and a diagonal frosted glass capsule, stored as `assets/icon.png`, `assets/BUTTno.icns`, `assets/icon.iconset`, and `assets/BUTTno.ico`.
-- **Audio**: primary/secondary input device selection with numbered input list like BUTT, including all output devices detected as `[Loopback]` capture inputs (Windows WASAPI loopback; macOS 14.6+ Core Audio process tap), remember device by name or ID, device rescanning, sample-rate and buffer settings, per-input channel mapping, mono/stereo stream and recording channel modes, auto ducking, independent signal-present/silent thresholds, automatic stream/recording triggers with duration timers. Legacy plain device names and the default PCM device continue to resolve.
+- **Audio**: primary/secondary input device selection with numbered input list like BUTT, including all output devices detected as `[Loopback]` capture inputs and, on Windows, explicit `[Windows WMME]` inputs plus automatic WMME fallback when WASAPI fails or delivers no frames (matching PortAudio/MME behavior used by BUTT), remember device by name or ID, device rescanning, sample-rate and buffer settings, per-input channel mapping, mono/stereo stream and recording channel modes, auto ducking, independent signal-present/silent thresholds, automatic stream/recording triggers with duration timers. Legacy plain device names and the default PCM device continue to resolve.
 - **Mixer**: per-source faders (Input 1, Input 2, Audio Player, Streaming, Recording, Master), mute buttons, crossfader (left/right blend), live application, double-click reset.
 - **Streaming**: Icecast (PUT with SOURCE fallback), Shoutcast 1 source protocol with Shoutcast 2 password syntax (`user:password:#streamid`), WebRTC WHIP with Opus, ICE servers and bearer tokens. Auto-reconnect modes, intro/outro files, custom listener URL/mountpoint, inline ICY metadata, expanded stream infos (`%N` and date variables), SSL/TLS with per-server certificate trust/revoke and custom CA file/folder.
 - **Encoders**: MP3 (LAME), AAC-LC (pure Rust), Opus (libopus, fixed 48 kHz), Ogg Vorbis (libvorbis), FLAC and WAV. Separate encoders for streaming and recording.

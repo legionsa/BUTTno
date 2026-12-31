@@ -59,6 +59,13 @@ pub fn input_device_options() -> Vec<DeviceOption> {
             index += 1;
         }
     }
+    for name in winmm_input_device_options() {
+        options.push(DeviceOption {
+            value: format!("winmm:{name}"),
+            label: format!("{index}: {name} [Windows WMME]"),
+        });
+        index += 1;
+    }
     if let Ok(devices) = host.output_devices() {
         for device in devices {
             let name = device.to_string();
@@ -76,6 +83,20 @@ pub fn input_device_options() -> Vec<DeviceOption> {
         }
     }
     options
+}
+
+fn winmm_input_device_options() -> Vec<String> {
+    #[cfg(target_os = "windows")]
+    {
+        winmm::input_devices()
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Vec::new()
+    }
 }
 
 pub fn device_display_label(value: &str, options: &[DeviceOption]) -> String {
@@ -108,6 +129,9 @@ fn device_id_for_value(value: &str) -> String {
         || trimmed.eq_ignore_ascii_case("default pcm device (default)")
         || trimmed.eq_ignore_ascii_case("0: default pcm device (default)")
     {
+        return String::new();
+    }
+    if trimmed.starts_with("winmm:") {
         return String::new();
     }
     let host = cpal::default_host();
@@ -625,7 +649,7 @@ impl MixerThread {
             let block_frames = ((rate as u64 * buffer_ms as u64) / 1000).max(256) as usize;
             let block_duration = Duration::from_secs_f64(block_frames as f64 / rate as f64);
             let next_signature = format!(
-                "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}{}",
+                "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}{}|{}|{}",
                 self.capture_generation.load(Ordering::Relaxed),
                 rate,
                 config.primary_device,
@@ -638,7 +662,9 @@ impl MixerThread {
                 config.secondary_channels.0,
                 config.secondary_channels.1,
                 config.primary_mono,
-                config.secondary_mono
+                config.secondary_mono,
+                inputs.force_winmm_primary,
+                inputs.force_winmm_secondary
             );
             if next_signature != signature {
                 signature = next_signature;
@@ -654,6 +680,24 @@ impl MixerThread {
 
             let primary = inputs.primary.block(block_frames);
             let secondary = inputs.secondary.block(block_frames);
+            #[cfg(target_os = "windows")]
+            {
+                let watchdog = Duration::from_millis(1_500);
+                if !inputs.force_winmm_primary
+                    && inputs.primary.fallback_allowed
+                    && !inputs.primary.has_frames
+                    && inputs.primary.opened_at.elapsed() >= watchdog
+                {
+                    inputs.force_winmm_primary = true;
+                }
+                if !inputs.force_winmm_secondary
+                    && inputs.secondary.fallback_allowed
+                    && !inputs.secondary.has_frames
+                    && inputs.secondary.opened_at.elapsed() >= watchdog
+                {
+                    inputs.force_winmm_secondary = true;
+                }
+            }
 
             let master = db_to_gain(config.master_gain_db);
             let crossfader = (config.crossfader / 100.0).clamp(0.0, 1.0);
@@ -856,20 +900,32 @@ impl InputBuffer {
 
 struct InputRuntime {
     _stream: Option<Stream>,
+    #[cfg(target_os = "windows")]
+    _winmm: Option<winmm::WinMmCapture>,
     buffer: Arc<Mutex<InputBuffer>>,
     resampler: StereoResampler,
     pending: VecDeque<(f32, f32)>,
     last: (f32, f32),
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    opened_at: Instant,
+    has_frames: bool,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    fallback_allowed: bool,
 }
 
 impl Default for InputRuntime {
     fn default() -> Self {
         Self {
             _stream: None,
+            #[cfg(target_os = "windows")]
+            _winmm: None,
             buffer: Arc::new(Mutex::new(InputBuffer::new(48_000))),
             resampler: StereoResampler::new(48_000, 48_000),
             pending: VecDeque::new(),
             last: (0.0, 0.0),
+            opened_at: Instant::now(),
+            has_frames: false,
+            fallback_allowed: false,
         }
     }
 }
@@ -882,6 +938,7 @@ impl InputRuntime {
             .map(|mut guard| guard.take())
             .unwrap_or_default();
         if !raw.is_empty() {
+            self.has_frames = true;
             let resampled = self.resampler.process(&raw);
             self.pending.extend(resampled);
             let cap = frames.saturating_mul(4).max(4096);
@@ -930,24 +987,14 @@ fn spawn_mic_probe(status: Arc<Mutex<Option<String>>>) {
 }
 
 #[cfg(target_os = "windows")]
-fn probe_default_microphone() -> String {
-    let host = cpal::default_host();
-    let Some(device) = host.default_input_device() else {
-        return format!(
-            "probe failed: no default input device found. {}",
-            capture_permission_hint()
-        );
-    };
+fn probe_cpal_default(host: &cpal::Host) -> Result<String, String> {
+    let device = host
+        .default_input_device()
+        .ok_or_else(|| "no default input device found".to_string())?;
     let name = device.to_string();
-    let supported = match device.default_input_config() {
-        Ok(supported) => supported,
-        Err(error) => {
-            return format!(
-                "probe config failed for '{name}': {error}. {}",
-                capture_permission_hint()
-            );
-        }
-    };
+    let supported = device
+        .default_input_config()
+        .map_err(|error| format!("config failed for '{name}': {error}"))?;
     let channels = supported.channels();
     let config = StreamConfig {
         channels,
@@ -960,33 +1007,58 @@ fn probe_default_microphone() -> String {
         mono: false,
     };
     let buffer = Arc::new(Mutex::new(InputBuffer::new(supported.sample_rate())));
-    let stream = match build_typed_stream(&device, &config, supported.sample_format(), map, buffer)
-    {
-        Ok(stream) => stream,
-        Err(error) => {
-            return format!(
-                "probe build failed for '{name}': {error}. {}",
-                capture_permission_hint()
-            );
-        }
-    };
-    if let Err(error) = stream.play() {
-        return format!(
-            "probe start failed for '{name}': {error}. {}",
-            capture_permission_hint()
-        );
-    }
-    thread::sleep(Duration::from_millis(500));
-    drop(stream);
-    format!(
-        "probe started on default input '{name}'; Windows should now list BUTTno under Let desktop apps access your microphone"
+    let stream = build_typed_stream(
+        &device,
+        &config,
+        supported.sample_format(),
+        map,
+        buffer.clone(),
     )
+    .map_err(|error| format!("build failed for '{name}': {error}"))?;
+    stream
+        .play()
+        .map_err(|error| format!("start failed for '{name}': {error}"))?;
+    thread::sleep(Duration::from_millis(600));
+    let received = buffer
+        .lock()
+        .map(|guard| !guard.pairs.is_empty())
+        .unwrap_or(false);
+    drop(stream);
+    if !received {
+        return Err(format!(
+            "stream started for '{name}' but delivered no audio frames"
+        ));
+    }
+    Ok(format!(
+        "probe started on default input '{name}'; Windows should now list BUTTno under Let desktop apps access your microphone"
+    ))
+}
+
+#[cfg(target_os = "windows")]
+fn probe_default_microphone() -> String {
+    let host = cpal::default_host();
+    let cpal_error = match probe_cpal_default(&host) {
+        Ok(message) => return message,
+        Err(error) => error,
+    };
+    match build_winmm_input("", (1, 2), false, 48_000) {
+        Ok((runtime, note)) => {
+            thread::sleep(Duration::from_millis(500));
+            drop(runtime);
+            format!("probe: WASAPI failed ({cpal_error}); WMME fallback started on {note}")
+        }
+        Err(winmm_error) => {
+            format!("probe failed: WASAPI: {cpal_error}; WMME fallback: {winmm_error}")
+        }
+    }
 }
 
 #[derive(Default)]
 struct InputSet {
     primary: InputRuntime,
     secondary: InputRuntime,
+    force_winmm_primary: bool,
+    force_winmm_secondary: bool,
 }
 
 impl InputSet {
@@ -1002,6 +1074,7 @@ impl InputSet {
             config.primary_mono,
             config.sample_rate,
             "Primary input",
+            self.force_winmm_primary,
             &mut warnings,
         );
         self.secondary = build_input(
@@ -1013,6 +1086,7 @@ impl InputSet {
             config.secondary_mono,
             config.sample_rate,
             "Secondary input",
+            self.force_winmm_secondary,
             &mut warnings,
         );
         warnings
@@ -1115,88 +1189,174 @@ fn build_input(
     mono: bool,
     engine_rate: u32,
     label: &str,
+    force_winmm: bool,
     warnings: &mut Vec<String>,
 ) -> InputRuntime {
     if name == DISABLED_INPUT {
         return InputRuntime::default();
     }
+    if let Some(winmm_name) = name.strip_prefix("winmm:") {
+        #[cfg(target_os = "windows")]
+        {
+            match build_winmm_input(winmm_name, channels_request, mono, engine_rate) {
+                Ok((runtime, note)) => {
+                    eprintln!("{label}: using selected WMME input ({note})");
+                    return runtime;
+                }
+                Err(error) => {
+                    warnings.push(format!("{label} WMME device failed: {error}"));
+                    return InputRuntime::default();
+                }
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = winmm_name;
+            warnings.push(format!("{label} WMME input is only available on Windows"));
+            return InputRuntime::default();
+        }
+    }
+    let _ = force_winmm;
     let (device, matched, is_loopback) = resolve_input_device(host, name, id, remember_by_id);
+    #[cfg(target_os = "windows")]
+    if force_winmm && !is_loopback {
+        match build_winmm_input(name, channels_request, mono, engine_rate) {
+            Ok((runtime, note)) => {
+                eprintln!(
+                    "{label}: using forced WMME fallback after silent WASAPI stream ({note})"
+                );
+                return runtime;
+            }
+            Err(error) => {
+                warnings.push(format!("{label} WMME fallback failed: {error}"));
+                return InputRuntime::default();
+            }
+        }
+    }
+    let mut errors = Vec::new();
     if !matched && !name.trim().is_empty() {
         let (_, raw_name) = parse_device_value(name);
-        warnings.push(format!(
+        errors.push(format!(
             "{label} device '{raw_name}' not found, using default input. {}",
             capture_permission_hint()
         ));
     }
-    let Some(device) = device else {
-        warnings.push(format!(
-            "{label} unavailable, using silence. {}",
-            capture_permission_hint()
-        ));
-        return InputRuntime::default();
-    };
-    let config_result = if is_loopback {
-        device.default_output_config()
-    } else {
-        device.default_input_config()
-    };
-    let supported = match config_result {
-        Ok(supported) => supported,
-        Err(error) => {
-            let hint = if is_loopback {
-                "Loopback capture requires macOS 14.6+ with Core Audio taps or Windows WASAPI shared mode."
-            } else {
-                capture_permission_hint()
-            };
-            warnings.push(format!("{label} config failed: {error}. {hint}"));
-            return InputRuntime::default();
-        }
-    };
-    let device_channels = supported.channels();
-    let device_rate = supported.sample_rate();
-    let sample_format = supported.sample_format();
-    let stream_config = StreamConfig {
-        channels: device_channels,
-        sample_rate: device_rate,
-        buffer_size: cpal::BufferSize::Default,
-    };
-    let map = ChannelMap {
-        left: channels_request.0.saturating_sub(1) as usize % device_channels.max(1) as usize,
-        right: channels_request.1.saturating_sub(1) as usize % device_channels.max(1) as usize,
-        mono,
-    };
-    let buffer = Arc::new(Mutex::new(InputBuffer::new(device_rate)));
-    let stream = match build_typed_stream(
-        &device,
-        &stream_config,
-        sample_format,
-        map,
-        buffer.clone(),
-    ) {
-        Ok(stream) => match stream.play() {
-            Ok(()) => Some(stream),
+    if let Some(device) = device {
+        let config_result = if is_loopback {
+            device.default_output_config()
+        } else {
+            device.default_input_config()
+        };
+        match config_result {
+            Ok(supported) => {
+                let device_channels = supported.channels();
+                let device_rate = supported.sample_rate();
+                let sample_format = supported.sample_format();
+                let stream_config = StreamConfig {
+                    channels: device_channels,
+                    sample_rate: device_rate,
+                    buffer_size: cpal::BufferSize::Default,
+                };
+                let map = ChannelMap {
+                    left: channels_request.0.saturating_sub(1) as usize
+                        % device_channels.max(1) as usize,
+                    right: channels_request.1.saturating_sub(1) as usize
+                        % device_channels.max(1) as usize,
+                    mono,
+                };
+                let buffer = Arc::new(Mutex::new(InputBuffer::new(device_rate)));
+                match build_typed_stream(
+                    &device,
+                    &stream_config,
+                    sample_format,
+                    map,
+                    buffer.clone(),
+                ) {
+                    Ok(stream) => match stream.play() {
+                        Ok(()) => {
+                            warnings.extend(errors);
+                            return InputRuntime {
+                                _stream: Some(stream),
+                                #[cfg(target_os = "windows")]
+                                _winmm: None,
+                                buffer,
+                                resampler: StereoResampler::new(device_rate, engine_rate),
+                                pending: VecDeque::new(),
+                                last: (0.0, 0.0),
+                                opened_at: Instant::now(),
+                                has_frames: false,
+                                fallback_allowed: cfg!(target_os = "windows") && !is_loopback,
+                            };
+                        }
+                        Err(error) => {
+                            let hint = if is_loopback {
+                                "Loopback capture requires macOS 14.6+ with Core Audio taps or Windows WASAPI shared mode."
+                            } else {
+                                capture_permission_hint()
+                            };
+                            errors.push(format!("start {label} stream failed: {error}. {hint}"));
+                        }
+                    },
+                    Err(error) => errors.push(format!("{label}: {error}")),
+                }
+            }
             Err(error) => {
                 let hint = if is_loopback {
                     "Loopback capture requires macOS 14.6+ with Core Audio taps or Windows WASAPI shared mode."
                 } else {
                     capture_permission_hint()
                 };
-                warnings.push(format!("start {label} stream failed: {error}. {hint}"));
-                None
+                errors.push(format!("{label} config failed: {error}. {hint}"));
             }
-        },
-        Err(error) => {
-            warnings.push(format!("{label}: {error}"));
-            None
         }
-    };
-    InputRuntime {
-        _stream: stream,
-        buffer,
-        resampler: StereoResampler::new(device_rate, engine_rate),
-        pending: VecDeque::new(),
-        last: (0.0, 0.0),
+    } else {
+        errors.push(format!(
+            "{label} unavailable, using silence. {}",
+            capture_permission_hint()
+        ));
     }
+    #[cfg(target_os = "windows")]
+    if !is_loopback {
+        match build_winmm_input(name, channels_request, mono, engine_rate) {
+            Ok((runtime, note)) => {
+                eprintln!(
+                    "{label}: WMME fallback active ({note}); WASAPI errors: {}",
+                    errors.join("; ")
+                );
+                return runtime;
+            }
+            Err(error) => errors.push(format!("{label} WMME fallback failed: {error}")),
+        }
+    }
+    warnings.extend(errors);
+    InputRuntime::default()
+}
+
+#[cfg(target_os = "windows")]
+fn build_winmm_input(
+    name: &str,
+    channels_request: (u8, u8),
+    mono: bool,
+    engine_rate: u32,
+) -> Result<(InputRuntime, String), String> {
+    let capture = winmm::WinMmCapture::open(name, channels_request, mono)?;
+    let rate = capture.sample_rate;
+    let note = capture.label.clone();
+    let buffer = capture.buffer.clone();
+    Ok((
+        InputRuntime {
+            _stream: None,
+            _winmm: Some(capture),
+            buffer,
+            resampler: StereoResampler::new(rate, engine_rate),
+            pending: VecDeque::new(),
+            last: (0.0, 0.0),
+            opened_at: Instant::now(),
+            has_frames: false,
+            fallback_allowed: false,
+        },
+        note,
+    ))
 }
 
 fn build_typed_stream(
@@ -1514,6 +1674,332 @@ fn encode_db(db: f32) -> u32 {
 
 fn encoded_db(value: u32) -> f32 {
     value as f32 / 1000.0 - 120.0
+}
+
+#[cfg(target_os = "windows")]
+mod winmm {
+    use super::InputBuffer;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use windows_sys::Win32::Media::Audio::{
+        CALLBACK_FUNCTION, HWAVEIN, WAVE_FORMAT_PCM, WAVE_MAPPER, WAVEFORMATEX, WAVEHDR,
+        WAVEINCAPSW, WHDR_DONE, WHDR_PREPARED, waveInAddBuffer, waveInClose, waveInGetDevCapsW,
+        waveInGetErrorTextW, waveInGetNumDevs, waveInOpen, waveInPrepareHeader, waveInReset,
+        waveInStart, waveInStop, waveInUnprepareHeader,
+    };
+    use windows_sys::Win32::Media::MM_WIM_DATA;
+
+    struct Shared {
+        buffer: Arc<Mutex<InputBuffer>>,
+        channels: usize,
+        map_left: usize,
+        map_right: usize,
+        mono: bool,
+        stopping: AtomicBool,
+    }
+
+    pub(super) struct WinMmCapture {
+        handle: HWAVEIN,
+        headers: Vec<Box<WAVEHDR>>,
+        _buffers: Vec<Box<[u8]>>,
+        shared: Arc<Shared>,
+        pub(super) buffer: Arc<Mutex<InputBuffer>>,
+        pub(super) sample_rate: u32,
+        pub(super) label: String,
+    }
+
+    unsafe impl Send for WinMmCapture {}
+
+    impl WinMmCapture {
+        pub(super) fn open(
+            name: &str,
+            channels_request: (u8, u8),
+            mono: bool,
+        ) -> Result<Self, String> {
+            let ids = candidate_device_ids(name);
+            let mut errors = Vec::new();
+            for device_id in ids {
+                for (channels, rate) in [(2_u16, 48_000_u32), (2, 44_100), (1, 48_000), (1, 44_100)]
+                {
+                    match Self::open_with(device_id, channels, rate, channels_request, mono) {
+                        Ok(capture) => return Ok(capture),
+                        Err(error) => errors.push(error),
+                    }
+                }
+            }
+            Err(errors.join("; "))
+        }
+
+        fn open_with(
+            device_id: u32,
+            channels: u16,
+            rate: u32,
+            channels_request: (u8, u8),
+            mono: bool,
+        ) -> Result<Self, String> {
+            let format = WAVEFORMATEX {
+                wFormatTag: WAVE_FORMAT_PCM as u16,
+                nChannels: channels,
+                nSamplesPerSec: rate,
+                nAvgBytesPerSec: rate * channels as u32 * 2,
+                nBlockAlign: channels * 2,
+                wBitsPerSample: 16,
+                cbSize: 0,
+            };
+            let buffer = Arc::new(Mutex::new(InputBuffer::new(rate)));
+            let shared = Arc::new(Shared {
+                buffer: buffer.clone(),
+                channels: channels as usize,
+                map_left: channels_request.0.saturating_sub(1) as usize
+                    % usize::from(channels.max(1)),
+                map_right: channels_request.1.saturating_sub(1) as usize
+                    % usize::from(channels.max(1)),
+                mono,
+                stopping: AtomicBool::new(false),
+            });
+            let mut handle: HWAVEIN = std::ptr::null_mut();
+            let rc = unsafe {
+                waveInOpen(
+                    &mut handle,
+                    device_id,
+                    &format,
+                    wave_in_proc as *const () as usize,
+                    Arc::as_ptr(&shared) as usize,
+                    CALLBACK_FUNCTION,
+                )
+            };
+            if rc != 0 {
+                return Err(format!(
+                    "waveInOpen({device_id}, {channels}ch {rate}Hz): {}",
+                    error_text(rc)
+                ));
+            }
+            let frames = (rate / 20).max(256) as usize;
+            let bytes_len = frames * channels as usize * 2;
+            let mut headers: Vec<Box<WAVEHDR>> = Vec::with_capacity(4);
+            let mut buffers: Vec<Box<[u8]>> = Vec::with_capacity(4);
+            for _ in 0..4 {
+                let mut data = vec![0_u8; bytes_len].into_boxed_slice();
+                let mut header = Box::new(WAVEHDR {
+                    lpData: std::ptr::null_mut(),
+                    dwBufferLength: bytes_len as u32,
+                    dwBytesRecorded: 0,
+                    dwUser: 0,
+                    dwFlags: 0,
+                    dwLoops: 0,
+                    lpNext: std::ptr::null_mut(),
+                    reserved: 0,
+                });
+                header.lpData = data.as_mut_ptr() as _;
+                let rc = unsafe {
+                    waveInPrepareHeader(
+                        handle,
+                        &mut *header as *mut WAVEHDR,
+                        size_of::<WAVEHDR>() as u32,
+                    )
+                };
+                if rc != 0 {
+                    close_handle(handle, &mut headers, &shared);
+                    return Err(format!("waveInPrepareHeader: {}", error_text(rc)));
+                }
+                let rc = unsafe {
+                    waveInAddBuffer(
+                        handle,
+                        &mut *header as *mut WAVEHDR,
+                        size_of::<WAVEHDR>() as u32,
+                    )
+                };
+                if rc != 0 {
+                    let rc_unprepare = unsafe {
+                        waveInUnprepareHeader(
+                            handle,
+                            &mut *header as *mut WAVEHDR,
+                            size_of::<WAVEHDR>() as u32,
+                        )
+                    };
+                    let _ = rc_unprepare;
+                    close_handle(handle, &mut headers, &shared);
+                    return Err(format!("waveInAddBuffer: {}", error_text(rc)));
+                }
+                headers.push(header);
+                buffers.push(data);
+            }
+            let rc = unsafe { waveInStart(handle) };
+            if rc != 0 {
+                close_handle(handle, &mut headers, &shared);
+                return Err(format!("waveInStart: {}", error_text(rc)));
+            }
+            let label = device_label(device_id, channels, rate);
+            Ok(Self {
+                handle,
+                headers,
+                _buffers: buffers,
+                shared,
+                buffer,
+                sample_rate: rate,
+                label,
+            })
+        }
+    }
+
+    impl Drop for WinMmCapture {
+        fn drop(&mut self) {
+            close_handle(self.handle, &mut self.headers, &self.shared);
+        }
+    }
+
+    fn close_handle(handle: HWAVEIN, headers: &mut [Box<WAVEHDR>], shared: &Shared) {
+        shared.stopping.store(true, Ordering::Release);
+        unsafe {
+            waveInStop(handle);
+            waveInReset(handle);
+            for header in headers.iter_mut() {
+                if (header.dwFlags & WHDR_PREPARED) != 0 {
+                    waveInUnprepareHeader(
+                        handle,
+                        &mut **header as *mut WAVEHDR,
+                        size_of::<WAVEHDR>() as u32,
+                    );
+                }
+            }
+            waveInClose(handle);
+        }
+    }
+
+    unsafe extern "system" fn wave_in_proc(
+        hwi: HWAVEIN,
+        msg: u32,
+        instance: usize,
+        param1: usize,
+        _param2: usize,
+    ) {
+        if msg != MM_WIM_DATA || instance == 0 || param1 == 0 {
+            return;
+        }
+        let shared = unsafe { &*(instance as *const Shared) };
+        if shared.stopping.load(Ordering::Acquire) {
+            return;
+        }
+        let header = unsafe { &mut *(param1 as *mut WAVEHDR) };
+        let len = header.dwBytesRecorded as usize;
+        if len > 0 && !header.lpData.is_null() {
+            let bytes = unsafe { std::slice::from_raw_parts(header.lpData as *const u8, len) };
+            let channels = shared.channels.max(1);
+            let stride = channels * 2;
+            let mut pairs = Vec::new();
+            for chunk in bytes.chunks_exact(stride) {
+                let left = i16::from_le_bytes([
+                    chunk[shared.map_left * 2],
+                    chunk[shared.map_left * 2 + 1],
+                ]) as f32
+                    / 32_768.0;
+                let right = i16::from_le_bytes([
+                    chunk[shared.map_right * 2],
+                    chunk[shared.map_right * 2 + 1],
+                ]) as f32
+                    / 32_768.0;
+                if shared.mono {
+                    let mono = (left + right) * 0.5;
+                    pairs.push((mono, mono));
+                } else {
+                    pairs.push((left, right));
+                }
+            }
+            if let Ok(mut guard) = shared.buffer.lock() {
+                for (left, right) in pairs {
+                    guard.push(left, right);
+                }
+            }
+        }
+        header.dwBytesRecorded = 0;
+        header.dwFlags &= !WHDR_DONE;
+        if (header.dwFlags & WHDR_PREPARED) != 0 {
+            unsafe {
+                waveInAddBuffer(hwi, header, size_of::<WAVEHDR>() as u32);
+            }
+        }
+    }
+
+    fn candidate_device_ids(name: &str) -> Vec<u32> {
+        let trimmed = name.trim();
+        let raw = trimmed
+            .strip_prefix("winmm:")
+            .or_else(|| trimmed.strip_prefix("input:"))
+            .or_else(|| trimmed.strip_prefix("loopback:"))
+            .unwrap_or(trimmed);
+        let mut ids = Vec::new();
+        if !raw.is_empty()
+            && !raw.eq_ignore_ascii_case("default input")
+            && !raw.eq_ignore_ascii_case("default pcm device (default)")
+            && !raw.eq_ignore_ascii_case("0: default pcm device (default)")
+        {
+            let raw_lower = raw.to_lowercase();
+            let count = unsafe { waveInGetNumDevs() };
+            for id in 0..count {
+                if let Some(device_name) = device_name(id) {
+                    let lower = device_name.to_lowercase();
+                    if lower == raw_lower
+                        || raw_lower.starts_with(&lower)
+                        || lower.starts_with(&raw_lower)
+                    {
+                        ids.push(id);
+                    }
+                }
+            }
+        }
+        if !ids.contains(&WAVE_MAPPER) {
+            ids.push(WAVE_MAPPER);
+        }
+        ids
+    }
+
+    pub(super) fn input_devices() -> Vec<(u32, String)> {
+        let count = unsafe { waveInGetNumDevs() };
+        (0..count)
+            .filter_map(|id| device_name(id).map(|name| (id, name)))
+            .collect()
+    }
+
+    fn device_name(id: u32) -> Option<String> {
+        let mut caps: WAVEINCAPSW = unsafe { std::mem::zeroed() };
+        let rc =
+            unsafe { waveInGetDevCapsW(id as usize, &mut caps, size_of::<WAVEINCAPSW>() as u32) };
+        if rc != 0 {
+            return None;
+        }
+        let pname: [u16; 32] = unsafe { std::ptr::addr_of!(caps.szPname).read_unaligned() };
+        let len = pname
+            .iter()
+            .position(|&value| value == 0)
+            .unwrap_or(pname.len());
+        Some(String::from_utf16_lossy(&pname[..len]))
+    }
+
+    fn device_label(device_id: u32, channels: u16, rate: u32) -> String {
+        let name = if device_id == WAVE_MAPPER {
+            "default input".to_string()
+        } else {
+            device_name(device_id).unwrap_or_else(|| format!("device {device_id}"))
+        };
+        format!("WMME '{name}' {channels}ch {rate} Hz")
+    }
+
+    fn error_text(code: u32) -> String {
+        let mut buffer = [0_u16; 128];
+        let rc = unsafe { waveInGetErrorTextW(code, buffer.as_mut_ptr(), buffer.len() as u32) };
+        if rc == 0 {
+            let len = buffer
+                .iter()
+                .position(|&value| value == 0)
+                .unwrap_or(buffer.len());
+            format!(
+                "MMRESULT {code} ({})",
+                String::from_utf16_lossy(&buffer[..len])
+            )
+        } else {
+            format!("MMRESULT {code}")
+        }
+    }
 }
 
 #[cfg(test)]

@@ -495,7 +495,7 @@ impl ButtApp {
                 ui.end_row();
             });
         ui.label(
-            RichText::new("Output devices are listed as [Loopback] inputs when they can be captured as system audio. macOS loopback capture requires macOS 14.6+ (Core Audio tap); Windows uses WASAPI loopback.")
+            RichText::new("Output devices are listed as [Loopback] inputs when they can be captured as system audio. macOS loopback capture requires macOS 14.6+ (Core Audio tap); Windows uses WASAPI loopback. Windows WMME inputs are listed as [Windows WMME] and are also used automatically when WASAPI capture fails or stays silent.")
                 .size(11.0)
                 .color(palette.muted),
         );

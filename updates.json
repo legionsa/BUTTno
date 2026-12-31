@@ -1,19 +1,19 @@
 {
-  "version": "0.3.6f",
+  "version": "0.3.6g",
   "pub_date": "2026-12-31",
-  "notes": "BUTTno 0.3.6f: Windows microphone permission popup now shows on first launch on all Windows release builds (24H2/25H2 do not provide native per-app desktop prompts), probes the default microphone so Windows lists BUTTno under Let desktop apps access your microphone, shows probe/status details, and the Not now button closes the popup for the session. Adds SignPath Foundation Windows signing workflow/artifact configuration, code signing policy, privacy policy, and macOS Developer ID/notarization support. Includes BUTTno/BUTT side-by-side differentiation (control port 1257) and Windows microphone diagnostics from 0.3.6c-d.",
+  "notes": "BUTTno 0.3.6g: Windows microphone detection fix for laptops where WASAPI/CPAL fails while BUTT (PortAudio) works. Adds automatic Windows WMME (waveIn) capture fallback, a 1.5s WASAPI silent-stream watchdog that switches to WMME, explicit [Windows WMME] inputs in Settings > Audio, and a default-microphone probe that verifies audio frames arrive and makes Windows list BUTTno under Let desktop apps access your microphone. Keeps the Not now popup fix, all-build permission dialog, SignPath drafting workflow, 0.3.6d side-by-side BUTT control port 1257, and prior features.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6f.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f.dmg",
-      "sha256": "45f9775ed91367ca6bcd4b7b3bbf0261d1a0cd79d663e5aa0e924c9ee765f883",
-      "size": 11913728
+      "name": "BUTTno-0.3.6g.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6g/BUTTno-0.3.6g.dmg",
+      "sha256": "538b48a9553c00e1a8ba7524b457496406aad67579a2d29a63c3c261af18d7fb",
+      "size": 11912192
     },
     "windows": {
-      "name": "BUTTno-0.3.6f-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6f/BUTTno-0.3.6f-windows-x64.exe",
-      "sha256": "afa245b37a701f2b012cc9ab8ce1e73e77ba4cd328047ccc7fe79571867fbc08",
-      "size": 27920384
+      "name": "BUTTno-0.3.6g-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6g/BUTTno-0.3.6g-windows-x64.exe",
+      "sha256": "a7f339f5abe3f7505e434c1fbef0a84e0f7e88305e4972490c9b5eda0ab3b026",
+      "size": 27954688
     }
   }
 }
