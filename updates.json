@@ -1,19 +1,19 @@
 {
-  "version": "0.3.6h",
-  "pub_date": "2026-12-31",
-  "notes": "BUTTno 0.3.6h: Fixes the Windows microphone capture failure shown as MMRESULT 11 / build input stream. WMME capture now uses CALLBACK_NULL polling instead of a callback, tries formats compactly, reports only one deduplicated MMRESULT 11 with guidance, and triggers the permission dialog for WASAPI/WMME errors. The app explains that MMRESULT 11 with desktop microphone access enabled means a security suite microphone protection or policy blocking the unsigned executable; allow BUTTno there or use the signed build once SignPath Foundation approves. Keeps WMME fallback, [Windows WMME] inputs, silent-WASAPI watchdog, Not now popup fix, control port 1257, and prior features.",
+  "version": "0.3.7",
+  "pub_date": "2027-01-01",
+  "notes": "BUTTno 0.3.7: Fixed update detection for letter-suffix versions. The previous updater parsed 0.3.6h and 0.3.6b as the same numeric version 0.3.6, so 0.3.6b reported itself as latest. Version comparison now compares alphabetic suffixes (0.3.6b < 0.3.6h < 0.3.7) and preserves pre-release ordering. Existing 0.3.6b installations can detect this release because 0.3.7 is numerically newer. Includes all 0.3.6h Windows microphone WMME polling/fallback fixes and diagnostics, SignPath signing setup, Not now popup fix, and control port 1257.",
   "platforms": {
     "macos": {
-      "name": "BUTTno-0.3.6h.dmg",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6h/BUTTno-0.3.6h.dmg",
-      "sha256": "7b9688c72e2c7cbfcdc14f218ee61c296c095103f45159fd3e28d00d71ff120b",
-      "size": 11912704
+      "name": "BUTTno-0.3.7.dmg",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.7/BUTTno-0.3.7.dmg",
+      "sha256": "7e0e163208445ca8113de5d68d3270acc1a181a5e3dbd46c01ba4a245ff9511b",
+      "size": 11909632
     },
     "windows": {
-      "name": "BUTTno-0.3.6h-windows-x64.exe",
-      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.6h/BUTTno-0.3.6h-windows-x64.exe",
-      "sha256": "51e243b38ad7f9400a39982bb5c9f710f8522d1f53894ff5ea02f329b1a87237",
-      "size": 27951616
+      "name": "BUTTno-0.3.7-windows-x64.exe",
+      "url": "https://github.com/legionsa/BUTTno/releases/download/v0.3.7/BUTTno-0.3.7-windows-x64.exe",
+      "sha256": "ffb9adf6f7a68ffc386d3035b6b42507f2fba6878a0cc9c63d7718b46462a9ca",
+      "size": 27960320
     }
   }
 }

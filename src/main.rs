@@ -107,7 +107,7 @@ fn main() -> eframe::Result<()> {
             };
             let handle = runtime.handle().clone();
             let result = eframe::run_native(
-                "BUTTno 0.3.6h",
+                "BUTTno 0.3.7",
                 native_options,
                 Box::new(move |cc| Ok(Box::new(ButtApp::new(cc, handle, options)))),
             );

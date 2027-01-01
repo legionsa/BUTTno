@@ -10,7 +10,7 @@ use tokio::io::AsyncWriteExt;
 pub const DEFAULT_MANIFEST_URL: &str =
     "https://raw.githubusercontent.com/legionsa/BUTTno/main/updates.json";
 
-pub const VERSION: &str = "0.3.6h";
+pub const VERSION: &str = "0.3.7";
 
 pub fn current_version() -> &'static str {
     VERSION
@@ -64,36 +64,70 @@ impl UpdateManifest {
     }
 }
 
-fn parse_version(version: &str) -> Vec<u64> {
-    version
-        .trim()
-        .trim_start_matches('v')
-        .split(['-', '+', ' '])
-        .next()
-        .unwrap_or("")
-        .split('.')
-        .map(|part| {
-            part.chars()
-                .take_while(|character| character.is_ascii_digit())
-                .collect::<String>()
-                .parse::<u64>()
-                .unwrap_or(0)
-        })
-        .collect()
+#[derive(Debug, Default, PartialEq, Eq)]
+struct ParsedVersion {
+    numbers: Vec<u64>,
+    pre: Option<String>,
+    post: Option<String>,
+}
+
+fn parse_version(version: &str) -> ParsedVersion {
+    let trimmed = version.trim().trim_start_matches(['v', 'V']);
+    let without_build = trimmed.split('+').next().unwrap_or("");
+    let (main, pre) = match without_build.split_once('-') {
+        Some((main, pre)) => (main, Some(pre.trim().to_ascii_lowercase())),
+        None => (without_build, None),
+    };
+    let mut numbers = Vec::new();
+    let mut post = None;
+    for part in main.split('.') {
+        let digits: String = part
+            .chars()
+            .take_while(|character| character.is_ascii_digit())
+            .collect();
+        let suffix = part[digits.len()..].trim();
+        numbers.push(digits.parse::<u64>().unwrap_or(0));
+        if !suffix.is_empty() {
+            post = Some(suffix.to_ascii_lowercase());
+        }
+    }
+    ParsedVersion {
+        numbers,
+        pre: pre.filter(|value| !value.is_empty()),
+        post,
+    }
 }
 
 pub fn is_newer(remote: &str, current: &str) -> bool {
     let remote = parse_version(remote);
     let current = parse_version(current);
-    let length = remote.len().max(current.len());
+    let length = remote.numbers.len().max(current.numbers.len());
     for index in 0..length {
-        let left = remote.get(index).copied().unwrap_or(0);
-        let right = current.get(index).copied().unwrap_or(0);
+        let left = remote.numbers.get(index).copied().unwrap_or(0);
+        let right = current.numbers.get(index).copied().unwrap_or(0);
         if left != right {
             return left > right;
         }
     }
-    false
+    let rank = |version: &ParsedVersion| {
+        if version.pre.is_some() {
+            0
+        } else if version.post.is_some() {
+            2
+        } else {
+            1
+        }
+    };
+    let remote_rank = rank(&remote);
+    let current_rank = rank(&current);
+    if remote_rank != current_rank {
+        return remote_rank > current_rank;
+    }
+    match (&remote.pre, &current.pre, &remote.post, &current.post) {
+        (Some(left), Some(right), _, _) => left > right,
+        (_, _, Some(left), Some(right)) => left > right,
+        _ => false,
+    }
 }
 
 pub async fn fetch_manifest(url: &str) -> Result<UpdateManifest> {
@@ -269,6 +303,14 @@ mod tests {
         assert!(!is_newer("0.3.3a", "0.3.3a"));
         assert!(is_newer("0.3.4", "0.3.3a"));
         assert!(!is_newer("0.3.3", "0.3.3a"));
+        assert!(is_newer("0.3.3a", "0.3.3"));
+        assert!(is_newer("0.3.6h", "0.3.6b"));
+        assert!(!is_newer("0.3.6b", "0.3.6h"));
+        assert!(is_newer("0.3.6i", "0.3.6h"));
+        assert!(is_newer("0.3.7", "0.3.6h"));
+        assert!(is_newer("0.4.0", "0.3.6b"));
+        assert!(is_newer("0.2.0", "0.2.0-beta"));
+        assert!(!is_newer("0.3.7", "0.3.7"));
     }
 
     #[test]
